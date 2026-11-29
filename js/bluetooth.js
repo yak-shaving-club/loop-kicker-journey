@@ -837,7 +837,8 @@ class WahooKickrBluetooth {
 
     async setSimulationGrade(gradePct) {
         if (!this.connected) return;
-        const clampedGrade = Math.max(-10.0, Math.min(15.0, +gradePct.toFixed(1)));
+        const scaledGrade = gradePct * TRAINER_GRADE_DIFFICULTY;
+        const clampedGrade = Math.max(-10.0, Math.min(15.0, +scaledGrade.toFixed(1)));
         if (this.lastSentGradePct === clampedGrade) return;
         this.lastSentGradePct = clampedGrade;
         this.lastSentErgWatts = null;

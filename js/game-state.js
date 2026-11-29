@@ -80,7 +80,11 @@ const state = {
 };
 
 // Visual 3D canyon grade multiplier (amplifies wide-FOV 3D terrain steepness while keeping trainer grade & meters exact)
-const CANYON_SLOPE_VISUAL_SCALE = 5.2;
+const CANYON_SLOPE_VISUAL_SCALE = 7.8;
+
+// Trainer difficulty: fraction of the course grade actually sent to the smart trainer in Hilly mode.
+// Lower values soften how much each gear shift changes the felt resistance.
+const TRAINER_GRADE_DIFFICULTY = 0.5;
 
 // Slope-aware flight physics & 3D gate spacing constants.
 // The dragon's forward speed never depends on the rider's watts (watts only set its altitude):

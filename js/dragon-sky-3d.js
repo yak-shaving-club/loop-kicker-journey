@@ -74,6 +74,14 @@ const BIRD_HIT_HALF_WIDTH_X = 4.2;
 const BIRD_HIT_HALF_HEIGHT_Y = 3.4;
 const BIRD_STRIKE_PENALTY_POINTS = 200;
 const BIRD_STRIKE_SHAKE_SEC = 0.5;
+// Birds arrive in occasional flocks that fly at the donut ring altitude, with calm gaps in between
+const BIRD_FLOCK_COUNT = 3;
+const BIRDS_PER_FLOCK = 8;
+const BIRD_FLOCK_SPREAD = 2.0; // Scales how loosely the birds of a flock are spread out
+const BIRD_FLOCK_SPEED_Z = 12.0;
+const BIRD_FLOCK_SPAWN_AHEAD_Z = 400;
+const BIRD_FLOCK_FIRST_DELAY_SEC = [8, 14];
+const BIRD_FLOCK_GAP_SEC = [12, 24];
 
 class DragonSky3DEngine {
     constructor(containerEl) {
@@ -112,6 +120,8 @@ class DragonSky3DEngine {
         this.stones = [];
         this.clouds = [];
         this.birds = [];
+        this.birdFlocks = [];
+        this.nextBirdFlockInSec = 0;
         this.neckSegments = [];
         this.tailSegments = [];
 
@@ -2004,7 +2014,12 @@ class DragonSky3DEngine {
             return pivot;
         };
 
-        for (let i = 0; i < 24; i++) {
+        this.birdFlocks = [];
+        for (let f = 0; f < BIRD_FLOCK_COUNT; f++) {
+            this.birdFlocks.push({ active: false, z: 0, xOffset: 0, birds: [] });
+        }
+
+        for (let i = 0; i < BIRD_FLOCK_COUNT * BIRDS_PER_FLOCK; i++) {
             const birdGroup = new THREE.Group();
             birdGroup.add(new THREE.Mesh(bodyGeo, bodyMat));
             const head = new THREE.Mesh(headGeo, bodyMat);
@@ -2021,25 +2036,88 @@ class DragonSky3DEngine {
             birdGroup.add(rightWingPivot);
             birdGroup.scale.setScalar(BIRD_SCALE);
 
-            const zPos = -Math.random() * 440;
-            const xOffset = (Math.random() - 0.5) * 90;
-            const yPos = 16 + Math.random() * 52;
-            birdGroup.position.set(xOffset, this.getCanyonFloorElevationAtZ(zPos) + yPos, zPos);
-            birdGroup.visible = !isFtpTestWorkout();
-
+            birdGroup.visible = false;
             this.scene.add(birdGroup);
-            this.birds.push({
+            const bird = {
                 group: birdGroup,
                 leftWing: leftWingPivot,
                 rightWing: rightWingPivot,
                 flapOffset: Math.random() * Math.PI * 2,
                 flapSpeed: 10 + Math.random() * 5,
-                xOffset,
-                yBase: yPos,
+                offsetX: 0,
+                offsetY: 0,
+                offsetZ: 0,
                 hit: false,
                 lastRelZ: null
-            });
+            };
+            this.birds.push(bird);
+            this.birdFlocks[Math.floor(i / BIRDS_PER_FLOCK)].birds.push(bird);
         }
+        this.resetBirdFlocks();
+    }
+
+    randomBirdFlockDelaySec(range) {
+        return range[0] + Math.random() * (range[1] - range[0]);
+    }
+
+    /**
+     * Hides all flocks and schedules the first one; birds only appear in occasional flocks.
+     */
+    resetBirdFlocks() {
+        this.birdFlocks.forEach((flock) => {
+            flock.active = false;
+            flock.birds.forEach((b) => {
+                b.group.visible = false;
+                b.hit = false;
+                b.lastRelZ = null;
+            });
+        });
+        this.nextBirdFlockInSec = this.randomBirdFlockDelaySec(BIRD_FLOCK_FIRST_DELAY_SEC);
+    }
+
+    /**
+     * Donut ring altitude (canyon floor + target watt clearance) along the course at world Z,
+     * so flocks fly right through the ring line the rider is following.
+     */
+    getRingFlightAltitudeAtZ(worldZ) {
+        const floorY = this.getCanyonFloorElevationAtZ(worldZ);
+        if (!state.workout) return floorY + 30;
+        const sec = Math.max(0, Math.min(state.workout.totalDuration - 0.001, this.worldZToWorkoutSec(worldZ)));
+        const targetWatts = getTargetWattsAtSecond(state.workout, sec, state.ftp);
+        return floorY + wattsToSkyAltitudeY(targetWatts, state.ftp, getGradientPctAtSecond(sec));
+    }
+
+    /**
+     * Launches a flock far ahead in a loose cluster around the ring line, offset slightly sideways
+     * so it can be dodged by steering or changing altitude.
+     */
+    spawnBirdFlock(flock) {
+        flock.active = true;
+        flock.z = this.flightZ - BIRD_FLOCK_SPAWN_AHEAD_Z;
+        flock.xOffset = (Math.random() - 0.5) * 14;
+        flock.birds.forEach((b, i) => {
+            const angle = (i / flock.birds.length) * Math.PI * 2 + Math.random() * 0.6;
+            const radius = i === 0 ? 0 : (3 + Math.random() * 6) * BIRD_FLOCK_SPREAD;
+            b.offsetX = Math.cos(angle) * radius * 1.4;
+            b.offsetY = Math.sin(angle) * radius * 0.7;
+            b.offsetZ = (Math.random() - 0.5) * 18 * BIRD_FLOCK_SPREAD;
+            b.hit = false;
+            b.lastRelZ = null;
+            b.group.visible = true;
+        });
+        this.positionBirdFlock(flock);
+    }
+
+    positionBirdFlock(flock) {
+        const ringY = this.getRingFlightAltitudeAtZ(flock.z);
+        flock.birds.forEach((b) => {
+            const z = flock.z + b.offsetZ;
+            b.group.position.set(
+                getSimulatedTurnOffsetX(z) + flock.xOffset + b.offsetX,
+                ringY + b.offsetY + Math.sin(b.flapOffset * 0.5) * 0.5,
+                z
+            );
+        });
     }
 
     /**
@@ -3197,16 +3275,7 @@ class DragonSky3DEngine {
             c.mesh.position.x = getSimulatedTurnOffsetX(zPos) + (Math.random() - 0.5) * 165;
             c.mesh.position.y = this.getCanyonFloorElevationAtZ(zPos) + (c.heightAboveFloor || 42);
         });
-        const hideBirds = isFtpTestWorkout();
-        this.birds.forEach((b, i) => {
-            const zPos = -40 - ((i * 23) % 360);
-            b.hit = false;
-            b.group.visible = !hideBirds;
-            b.lastRelZ = null;
-            b.group.position.z = zPos;
-            b.group.position.x = getSimulatedTurnOffsetX(zPos) + b.xOffset;
-            b.group.position.y = this.getCanyonFloorElevationAtZ(zPos) + b.yBase;
-        });
+        this.resetBirdFlocks();
 
         const maxWorkoutSec = state.workout ? state.workout.totalDuration : Infinity;
         while (
@@ -3282,9 +3351,8 @@ class DragonSky3DEngine {
             const zPos = c.mesh.position.z;
             c.mesh.position.y = this.getCanyonFloorElevationAtZ(zPos) + (c.heightAboveFloor || 42);
         });
-        this.birds.forEach((b) => {
-            const zPos = b.group.position.z;
-            b.group.position.y = this.getCanyonFloorElevationAtZ(zPos) + b.yBase;
+        this.birdFlocks.forEach((flock) => {
+            if (flock.active) this.positionBirdFlock(flock);
         });
     }
 
@@ -4038,36 +4106,46 @@ class DragonSky3DEngine {
             });
 
             // Animate & recycle flocks of birds; a bird crossing the dragon's position within the hit box is a bird strike
-            const hideBirds = isFtpTestWorkout();
-            this.birds.forEach((b) => {
-                if (hideBirds) {
-                    b.group.visible = false;
-                    b.lastRelZ = null;
-                    return;
+            if (isFtpTestWorkout()) {
+                this.birdFlocks.forEach((flock) => {
+                    flock.active = false;
+                    flock.birds.forEach((b) => { b.group.visible = false; b.lastRelZ = null; });
+                });
+            } else {
+                this.nextBirdFlockInSec -= dt;
+                if (this.nextBirdFlockInSec <= 0) {
+                    const idleFlock = this.birdFlocks.find((flock) => !flock.active);
+                    if (idleFlock) this.spawnBirdFlock(idleFlock);
+                    this.nextBirdFlockInSec = this.randomBirdFlockDelaySec(BIRD_FLOCK_GAP_SEC);
                 }
-                b.flapOffset += dt * b.flapSpeed;
-                const flap = Math.sin(b.flapOffset) * 0.65;
-                b.leftWing.rotation.z = flap;
-                b.rightWing.rotation.z = -flap;
-                b.group.position.z += 12.0 * dt;
-                if (b.group.position.z > this.flightZ + 24) {
-                    b.group.position.z = this.flightZ - 380 - Math.random() * 60;
-                    b.group.position.x = getSimulatedTurnOffsetX(b.group.position.z) + b.xOffset;
-                    b.hit = false;
-                    b.group.visible = true;
-                    b.lastRelZ = null;
-                }
-                b.group.position.y = this.getCanyonFloorElevationAtZ(b.group.position.z) + b.yBase + Math.sin(b.flapOffset * 0.5) * 0.5;
-
-                const relZ = b.group.position.z - this.flightZ;
-                const crossedDragon = b.lastRelZ !== null && b.lastRelZ < 0 && relZ >= 0;
-                b.lastRelZ = relZ;
-                if (!b.hit && crossedDragon
-                    && Math.abs(b.group.position.x - dragonWorldX) <= BIRD_HIT_HALF_WIDTH_X
-                    && Math.abs(b.group.position.y - this.dragonCurrentY) <= BIRD_HIT_HALF_HEIGHT_Y) {
-                    this.handleBirdStrike(b, forwardSpeed);
-                }
-            });
+                this.birdFlocks.forEach((flock) => {
+                    if (!flock.active) return;
+                    flock.z += BIRD_FLOCK_SPEED_Z * dt;
+                    flock.birds.forEach((b) => {
+                        b.flapOffset += dt * b.flapSpeed;
+                        const flap = Math.sin(b.flapOffset) * 0.65;
+                        b.leftWing.rotation.z = flap;
+                        b.rightWing.rotation.z = -flap;
+                    });
+                    this.positionBirdFlock(flock);
+                    let allPassed = true;
+                    flock.birds.forEach((b) => {
+                        const relZ = b.group.position.z - this.flightZ;
+                        if (relZ <= 24) allPassed = false;
+                        const crossedDragon = b.lastRelZ !== null && b.lastRelZ < 0 && relZ >= 0;
+                        b.lastRelZ = relZ;
+                        if (!b.hit && crossedDragon
+                            && Math.abs(b.group.position.x - dragonWorldX) <= BIRD_HIT_HALF_WIDTH_X
+                            && Math.abs(b.group.position.y - this.dragonCurrentY) <= BIRD_HIT_HALF_HEIGHT_Y) {
+                            this.handleBirdStrike(b, forwardSpeed);
+                        }
+                    });
+                    if (allPassed) {
+                        flock.active = false;
+                        flock.birds.forEach((b) => { b.group.visible = false; b.lastRelZ = null; });
+                    }
+                });
+            }
         }
 
         // Spawn new Donut Gates ahead up to the finish line (never after totalDuration)
