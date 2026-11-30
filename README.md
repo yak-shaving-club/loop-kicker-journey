@@ -17,12 +17,12 @@ No server or package installation is required. The page loads Three.js and Tailw
 2. Open `index.html` directly in Chrome or another browser that supports Web Bluetooth.
 3. Step through the setup screens and take off:
    - **Splashscreen:** Click **Start Setup** from the dragon hero screen.
-   - **1 · Pairing & Rules:** Pair Bluetooth devices (or enable the Virtual Trainer Simulator and **Auto-Fly Target Gate**) and configure steering and 3D obstacles.
-   - **2 · Training Selection:** Filter the 26 built-in presets by duration (`≤15m`, `16–30m`, `30m+`) and intensity (`Endurance`, `Sweet Spot`, `Threshold`, `VO2max / HIIT`, `FTP Test`) or upload a Zwift `.zwo` file, then set your FTP, preview expected **Avg** watts / **IF** / **TSS**, and optionally enable **ERG Lock**. With `server.js`, the best scores of the selected workout are shown below its preview, and you can optionally pick one to race it as ghost (see [Ghost rides](#ghost-battle)).
+   - **1 · Pairing & Rules:** Pair Bluetooth devices (or ride without a trainer) and configure 3D obstacles.
+   - **2 · Training Selection:** Filter the 26 built-in presets by duration (`≤15m`, `16–30m`, `30m+`) and intensity (`Endurance`, `Sweet Spot`, `Threshold`, `VO2max / HIIT`, `FTP Test`) or upload a Zwift `.zwo` file, then set your FTP, choose **Flat** or **Hilly** terrain, and preview expected **Avg** watts / **IF** / **TSS**. With `server.js`, the best scores of the selected workout are shown below its preview, and you can optionally pick one to race it as ghost (see [Ghost rides](#ghost-battle)).
    - **3 · Avatar Selection:** Choose your 3D avatar over a live sky preview, then click **Start Flight** to trigger a 3-second pre-flight countdown (`3–2–1–GO!`) with audio cues.
    - **4 · Flight & Summary:** Fly through the target-watt donut gates and finish to view the **Workout Summary** screen (`.fit` and `.png` export; with `server.js` also **Save** of your score & ghost ride under your name).
 
-Simulation mode is enabled by default, so you can try the game without a trainer. Bluetooth requires a compatible browser; the Web Bluetooth API is supported by browsers such as current versions of Chrome and Edge. Bluetooth is available only in a secure context (for example, `localhost` or HTTPS).
+Simulation mode is active automatically whenever no trainer or rower is connected, so you can try the game with keyboard and mouse. Bluetooth requires a compatible browser; the Web Bluetooth API is supported by browsers such as current versions of Chrome and Edge. Bluetooth is available only in a secure context (for example, `localhost` or HTTPS).
 
 For an HTTPS deployment behind a reverse proxy, set `APP_ORIGIN` to the public origin in the server environment.
 
@@ -43,6 +43,8 @@ The splash screen displays the version from `version.txt`. For a versioned relea
 
 Your current power is compared with the workout's target power. The game displays power accuracy, workout intervals, and progress in the HUD; watts, heart rate, and cadence are shown large at the top center, points (and the comparison with a loaded ghost ride) at the top right. Clearing consecutive donut gates in-zone builds your combo multiplier and awards tiered **Ring Streak** bonuses every 15 rings (`+250` points per tier, from *Nice Streak!* to *Legendary!*) with visual splash banners and ascending arpeggios. A full-width streak bar above the timeline fills up ring by ring until the next bonus. FTP (200 W by default; adjustable from 50 to 600 W) is used to calculate power targets specified as a percentage of FTP. Donut gate size and allowed power deviation are fixed at `±30 W`.
 
+During flight, a red floating hint in the center suggests more or less power while you are outside that target range.
+
 Available workouts can be filtered by duration and physiological intensity:
 
 - **Arcade & Ramp Challenges:** **KICKR Arcade Pyramid**, **Quick 3-Minute Accuracy Sprint**, **Sky Serpent Up & Down Ramps**, **Alpine Switchback Double Ramps**, **Mach Canyon Dive & Climb Level**, **Dragon Boss Mega-Ramp Gauntlet**, **Dragon Canyon Rollercoaster**, and **Alpine Sawtooth Multi-Peak**
@@ -51,7 +53,7 @@ Available workouts can be filtered by duration and physiological intensity:
 - **FTP Ramp Tests:** **Standard MAP / FTP Ramp Test** (`+20 W/min` up to `580 W`) and **Lite / Finer-Step FTP Ramp Test (+10W)** (`+10 W/min` up to `560 W`) — progressive 1-minute fixed-watt ramps ridden to exhaustion, estimating FTP values past `400 W` regardless of your prior FTP setting. During an FTP test, the canyon flies straight, birds/obstacles are disabled, and an active FTP Test badge is shown in the HUD. Stopping pedaling (`0 W`) shows a 5-second auto-stop countdown inside the pause overlay before automatically finishing the flight, displaying your calculated FTP (`75%` of best 1-minute average power) prominently in the summary, and saving it to `localStorage` as your default FTP for future trainings.
 - **Custom Zwift workouts** in `.zwo` format
 
-Resistance defaults to **Hilly** (rolling hills), with an optional **ERG Lock** toggle. In **Hilly** mode, the random 3D canyon terrain is generated once per workout so it stays the same whenever the same workout is ridden again, and the canyon floor, river, forest, and flight path physically climb and descend along the terrain elevation profile. Your watts only set the dragon's altitude; its forward speed is fixed and only changes with the terrain: it flies slower uphill and faster downhill, and the 3D distance between donut gates scales with that speed. Flight pauses whenever `0 W` are generated. During a flight, **Setup** pauses the workout and returning to the flight resumes it; **End Race** ends a workout early. The avatar can only be changed in setup.
+Terrain defaults to **Hilly** (rolling hills); **Flat** uses a level course and 0% trainer grade. In **Hilly** mode, the random 3D canyon terrain is generated once per workout so it stays the same whenever the same workout is ridden again, and the canyon floor, river, forest, and flight path physically climb and descend along the terrain elevation profile. Your watts only set the dragon's altitude; its forward speed is fixed and only changes with the terrain: it flies slower uphill and faster downhill, and the 3D distance between donut gates scales with that speed. Flight pauses whenever `0 W` are generated. **End Race** ends a workout early; you can return to setup from the summary. The avatar can only be changed in setup.
 
 ### Adaptive music
 
@@ -76,10 +78,10 @@ Transitions are smoothed so short target changes don't toggle the music. The mus
 | `Space` | Breathe dragon fire to fend off obstacles |
 | `↑` / `↓` | Increase/decrease power by 10 W in simulation mode |
 | `Shift` + `↑` / `↓` | Increase/decrease power by 25 W in simulation mode |
-| Drag left / right | Steer left/right on the 3D view (when steering is enabled) |
+| Drag left / right | Steer left/right on the 3D view |
 | Drag up / down | Increase/decrease power on the 3D view (in simulation mode) |
 
-You can turn off manual steering to have the avatar automatically steer through the gates. Obstacles can be enabled or disabled with the corresponding option. Watch out for the red birds: every now and then a flock flies towards you at the altitude of the rings, so steer around it or change your height. Colliding with a bird costs 200 points (bird strike).
+Steering is always available. Obstacles can be enabled or disabled with the corresponding option. Watch out for the red birds: every now and then a flock flies towards you at the altitude of the rings, so steer around it or change your height. Colliding with a bird costs 200 points (bird strike).
 
 ## Avatars
 
@@ -92,14 +94,14 @@ Available avatars:
 - UFO
 - Paramotor (pilot with a caged propeller under a white/lilac Phi Maestro Light 3 paraglider)
 
-The camera always follows your avatar from behind. Your avatar, FTP, steering, and accuracy settings are saved in the browser.
+The camera always follows your avatar from behind. Your avatar, FTP, and accuracy settings are saved in the browser.
 
 ## Connecting trainers and sensors
 
 Use the BLE buttons to pair supported devices:
 
 - Wahoo KICKR (power and trainer control)
-- Concept2 RowErg, SkiErg, or BikeErg via the PM5 monitor (power, stroke rate shown as cadence, and heart rate from a strap paired to the PM5). The PM5 cannot be controlled, so resistance modes and ERG Lock have no effect; you set the effort yourself.
+- Concept2 RowErg, SkiErg, or BikeErg via the PM5 monitor (power, stroke rate shown as cadence, and heart rate from a strap paired to the PM5). The PM5 cannot be controlled, so terrain selection does not change its resistance; you set the effort yourself.
 - Heart rate monitors
 - Cadence sensors
 - Elite Sterzo Smart or Elite Rizer (BLE steering)
@@ -124,9 +126,9 @@ Without this flag, devices must be paired manually after every page load. Messag
 - **Save a FIT file:** After the workout, review your rank, gate accuracy, and power metrics (**Avg Power**, **TSS**, **NP**, **IF**, **Work**), then click **Download .FIT** to export the recorded activity for Strava, Garmin Connect, or another training platform.
 - **Garmin Connect:** Direct activity uploads require access to Garmin's Business Developer Program Activity API, which provides push access. Garmin's personal API access is pull-only. Until business access is available, download the FIT file and import it into Garmin Connect manually.
 - **Save a screenshot:** An in-game screenshot (including the HUD and bottom workout timeline overlay) is captured automatically at the end of a flight or anytime via **Screenshot**, and can be downloaded from the summary via **Save .PNG**.
-- **Ghost rides:** Saving a ride in the summary (see [Saving score & ghost](#saving-score-ghost)) stores it as a `.loop-kicker-journey-ghost.json` file. The file contains the workout, the resistance **Mode** (**Hilly** or **ERG Lock**, plus the terrain profile for **Hilly**), and your watts and score for every second. Loading a ghost restores the workout and Mode (locking the **ERG Lock** toggle while the ghost is loaded) and replays the recorded terrain, so you race through the same rings. Older ghost files may contain an accuracy setting, but it is ignored; ring size is always fixed at `±30 W`. A translucent cyan copy of your avatar flies beside you. Everyone flies at the same forward speed, so it stays one second (one ring) ahead of you; watts only change its flight altitude. The HUD shows the ghost's watts and your score difference, and the summary reports who won.
+- **Ghost rides:** Saving a ride in the summary (see [Saving score & ghost](#saving-score-ghost)) stores it as a `.loop-kicker-journey-ghost.json` file. The file contains the workout, terrain (**Flat** or **Hilly**, plus the terrain profile for **Hilly**), and your watts and score for every second. Loading a ghost restores its workout and terrain, locking the terrain selection while the ghost is loaded so you race through the same rings. Existing ERG Lock ghosts remain available in their own legacy category and retain their original trainer behavior. Older ghost files may contain an accuracy setting, but it is ignored; ring size is always fixed at `±30 W`. A translucent cyan copy of your avatar flies beside you. Everyone flies at the same forward speed, so it stays one second (one ring) ahead of you; watts only change its flight altitude. The HUD shows the ghost's watts and your score difference, and the summary reports who won.
 - <a id="ghost-battle"></a>**Ghost Battle:** Put ghost ride files into `data/ghostrides/` and run `node server.js` (set `GHOSTRIDES_DIR` to use a different folder). When you select a workout on the **Training Selection** screen (**Step 2**), a **Best Scores & Ghost Rides** panel below the workout preview shows its best 3 rides per Mode, each with the rider's name, score, date, duration, FTP, and avatar. Racing a ghost is optional: click a ride to load it as ghost together with its FTP, Mode, and wind course; click it again or click **Ride without ghost** to remove it. Then choose your avatar in **Step 3** and click **Start Flight**; the ghost flies as a copy of the avatar you pick. The ghost's FTP is used only while the ghost is selected, so your saved FTP stays unchanged and is restored when you remove the ghost. Without `server.js` (for example via `file://`), the panel stays hidden.
-- <a id="saving-score-ghost"></a>**Saving score & ghost:** With `server.js`, the summary shows at the top your score and a **Your Name** field for every ride, including rides ended early with **End Race** (their shorter ride simply scores fewer points). Click **Save** to store the ride under that name (remembered in the browser for next time): the ghost file goes into `data/ghostrides/` (named `<workout>_<mode>_<date>_<time>.loop-kicker-journey-ghost.json`), so it appears right away in the **Best Scores & Ghost Rides** panel of that workout, and the score is added to `data/loop-kicker-journey-scores.json` (set `LOOP_KICKER_SCORES_FILE` to use a different file). Scores are ranked separately per selected workout (preset key, or a hash of an uploaded `.zwo`) and resistance **Mode** (Hilly, ERG Lock); the avatar does not matter. Already before saving, the summary shows in large type the rank your score gets in that category (medal for the top 3), e.g. *🥈 Rank #2 of 5*, next to the current top 3 with names and scores. After **Save**, the name field disappears and the top 3 is refreshed, with your entry highlighted if you made it.
+- <a id="saving-score-ghost"></a>**Saving score & ghost:** With `server.js`, the summary shows at the top your score and a **Your Name** field for every ride, including rides ended early with **End Race** (their shorter ride simply scores fewer points). Click **Save** to store the ride under that name (remembered in the browser for next time): the ghost file goes into `data/ghostrides/` (named `<workout>_<mode>_<date>_<time>.loop-kicker-journey-ghost.json`), so it appears right away in the **Best Scores & Ghost Rides** panel of that workout, and the score is added to `data/loop-kicker-journey-scores.json` (set `LOOP_KICKER_SCORES_FILE` to use a different file). Scores are ranked separately per selected workout (preset key, or a hash of an uploaded `.zwo`) and terrain (**Flat** or **Hilly**); legacy ERG rides remain separate. The avatar does not matter. Already before saving, the summary shows in large type the rank your score gets in that category (medal for the top 3), e.g. *🥈 Rank #2 of 5*, next to the current top 3 with names and scores. After **Save**, the name field disappears and the top 3 is refreshed, with your entry highlighted if you made it.
 
 ## Screenshots
 

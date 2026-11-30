@@ -23,7 +23,6 @@ const state = {
     gradientProfile: [],
     renderObstacles: false,
     simMode: true,
-    simAutoJitter: false,
     workout: null,
     isRunning: false,
     isAutoPaused: false,
@@ -59,7 +58,6 @@ const state = {
     arrowHitsCount: 0,
 
     // Dragon left/right flight-simulator heading & 3D position inside the canyon (bounded so dragon stays in canyon and on screen)
-    steeringEnabled: true,
     steerLeftPressed: false,
     steerRightPressed: false,
     mouseSteerInput: 0.0,
@@ -149,7 +147,8 @@ function getGateSpacingZForGrade(gradientPct = 0) {
 
 function normalizeResistanceMode(mode) {
     if (mode === 'erg') return 'erg';
-    if (mode === 'hilly' || mode === 'flat' || mode === 'easy' || mode === 'medium' || mode === 'difficult' || mode === 'realistic') return 'hilly';
+    if (mode === 'flat' || mode === 'easy') return 'flat';
+    if (mode === 'hilly' || mode === 'medium' || mode === 'difficult' || mode === 'realistic') return 'hilly';
     return null;
 }
 

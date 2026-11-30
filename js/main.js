@@ -24,12 +24,6 @@ function applyFtpWatts(rawValue, persist = true) {
     if (!isNaN(val) && val >= 50 && val <= 600) {
         state.ftp = val;
         if (persist) localStorage.setItem('loop_kicker_journey_ftp', String(val));
-        if (state.simMode && state.simAutoJitter) {
-            const targetW = getTargetWattsAtSecond(state.workout, state.elapsedSec, state.ftp);
-            state.actualWatts = targetW;
-            document.getElementById('simWattSlider').value = targetW;
-            document.getElementById('simWattReadout').textContent = `${targetW} W`;
-        }
         if (dragon3D) {
             dragon3D.gates.forEach(g => dragon3D.syncGateToDesiredWatts(g));
         }
@@ -55,13 +49,6 @@ document.getElementById('obstaclesToggleCheck').addEventListener('change', (e) =
     }
     updateHeaderAndSetupVisibility();
 });
-
-const fireBreathBtnEl = document.getElementById('fireBreathBtn');
-if (fireBreathBtnEl) {
-    fireBreathBtnEl.addEventListener('click', () => {
-        if (dragon3D) dragon3D.triggerDragonFireBreath();
-    });
-}
 
 function syncAvatarCardsUI() {
     document.querySelectorAll('[data-avatar-card]').forEach((card) => {
@@ -103,68 +90,6 @@ if (avatarSelectEl) {
     });
 }
 
-function setSimAutoFollow(checked) {
-    state.simAutoJitter = Boolean(checked);
-    ['simAutoFollowCheck', 'gameSimAutoFollowCheck'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.checked = state.simAutoJitter;
-    });
-    if (state.simAutoJitter && state.workout) {
-        const targetW = getTargetWattsAtSecond(state.workout, state.elapsedSec, state.ftp);
-        state.actualWatts = targetW;
-        const slider = document.getElementById('simWattSlider');
-        const readout = document.getElementById('simWattReadout');
-        if (slider) slider.value = targetW;
-        if (readout) readout.textContent = `${targetW} W`;
-        syncZeroWattPauseState();
-        updateLiveHud();
-    }
-}
-
-function setSteeringEnabled(enabled) {
-    state.steeringEnabled = Boolean(enabled);
-    localStorage.setItem('loop_kicker_journey_steering_enabled', state.steeringEnabled ? 'true' : 'false');
-    state.steerLeftPressed = false;
-    state.steerRightPressed = false;
-    state.mouseSteerInput = 0;
-
-    const mainCheck = document.getElementById('steeringToggleCheck');
-    const compactCheck = document.getElementById('compactSteeringToggleCheck');
-    const mainLabel = document.getElementById('steeringToggleLabel');
-    const compactLabel = document.getElementById('compactSteeringToggleLabel');
-    if (mainCheck) mainCheck.checked = state.steeringEnabled;
-    if (compactCheck) compactCheck.checked = state.steeringEnabled;
-    if (mainLabel) mainLabel.textContent = state.steeringEnabled ? 'Steering: ON' : 'Steering: OFF (Auto-Fly Gates)';
-    if (compactLabel) compactLabel.textContent = state.steeringEnabled ? 'Steering: ON' : 'Steering: OFF';
-
-    if (!state.steeringEnabled) {
-        state.dragonSteerOffsetX = 0;
-        if (dragon3D) {
-            const centerZ = dragon3D.flightZ || 0;
-            dragon3D.dragonSteerOffsetX = 0;
-            dragon3D.dragonHeadingVelocity = 0;
-            dragon3D.dragonLateralVelocityX = 0;
-            dragon3D.wallContactSide = 0;
-            dragon3D.dragonWorldX = getSimulatedTurnOffsetX(centerZ);
-            dragon3D.dragonHeadingAngle = Math.atan(-getSimulatedTurnDerivativeX(centerZ));
-            state.dragonWorldX = dragon3D.dragonWorldX;
-            state.dragonHeadingAngle = dragon3D.dragonHeadingAngle;
-        }
-    }
-    updateLiveHud();
-}
-
-document.getElementById('steeringToggleCheck').addEventListener('change', (e) => {
-    setSteeringEnabled(e.target.checked);
-});
-
-const compactSteeringToggleCheck = document.getElementById('compactSteeringToggleCheck');
-if (compactSteeringToggleCheck) {
-    compactSteeringToggleCheck.addEventListener('change', (e) => {
-        setSteeringEnabled(e.target.checked);
-    });
-}
-
 // Chrome keeps focus on clicked sliders/checkboxes (e.g. Dragon Power); only text fields should swallow game keys
 const NON_TEXT_INPUT_TYPES = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file']);
 function isTextEntryTarget(target) {
@@ -188,10 +113,10 @@ window.addEventListener('keydown', (e) => {
         if (dragon3D) {
             dragon3D.triggerDragonFireBreath();
         }
-    } else if (state.steeringEnabled && (e.code === 'ArrowLeft' || e.code === 'KeyA')) {
+    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
         state.steerLeftPressed = true;
-    } else if (state.steeringEnabled && (e.code === 'ArrowRight' || e.code === 'KeyD')) {
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
         e.preventDefault();
         state.steerRightPressed = true;
     } else if (state.simMode && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
@@ -201,7 +126,6 @@ window.addEventListener('keydown', (e) => {
         const min = parseInt(slider.min, 10) || 0;
         const max = parseInt(slider.max, 10) || 600;
         const newWatts = Math.max(min, Math.min(max, (state.actualWatts || 0) + step));
-        setSimAutoFollow(false);
         state.actualWatts = newWatts;
         slider.value = newWatts;
         document.getElementById('simWattReadout').textContent = `${newWatts} W`;
@@ -226,7 +150,7 @@ window.addEventListener('blur', () => {
 
 // Mouse drag controls on the 3D arena:
 // - Drag up/down adjusts simulated watts when Sim Mode is ON
-// - Drag left/right steers when Steering is ON
+// - Drag left/right steers
 (function initCanvasMouseDragControls() {
     const canvasContainer = document.getElementById('threeCanvasContainer');
     if (!canvasContainer) return;
@@ -259,7 +183,6 @@ window.addEventListener('blur', () => {
     canvasContainer.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         if (state.currentScreen !== 'game') return;
-        if (!state.simMode && !state.steeringEnabled) return;
 
         activePointerId = e.pointerId;
         startClientY = e.clientY;
@@ -291,7 +214,6 @@ window.addEventListener('blur', () => {
             if (!wattsDragEngaged && Math.abs(e.clientY - startClientY) >= WATT_DRAG_THRESHOLD_PX) {
                 wattsDragEngaged = true;
                 pendingWattsFloat = Number(state.actualWatts) || 0;
-                setSimAutoFollow(false);
             }
             if (wattsDragEngaged && dy !== 0) {
                 const slider = document.getElementById('simWattSlider');
@@ -310,20 +232,16 @@ window.addEventListener('blur', () => {
             }
         }
 
-        if (state.steeringEnabled) {
-            let dx = e.clientX - steerAnchorX;
-            if (Math.abs(dx) > STEER_FULL_RANGE_PX) {
-                steerAnchorX = e.clientX - Math.sign(dx) * STEER_FULL_RANGE_PX;
-                dx = e.clientX - steerAnchorX;
-            }
-            if (Math.abs(dx) <= STEER_DEADZONE_PX) {
-                state.mouseSteerInput = 0;
-            } else {
-                const effectiveDx = Math.sign(dx) * (Math.abs(dx) - STEER_DEADZONE_PX);
-                state.mouseSteerInput = Math.max(-1, Math.min(1, effectiveDx / (STEER_FULL_RANGE_PX - STEER_DEADZONE_PX)));
-            }
-        } else {
+        let dx = e.clientX - steerAnchorX;
+        if (Math.abs(dx) > STEER_FULL_RANGE_PX) {
+            steerAnchorX = e.clientX - Math.sign(dx) * STEER_FULL_RANGE_PX;
+            dx = e.clientX - steerAnchorX;
+        }
+        if (Math.abs(dx) <= STEER_DEADZONE_PX) {
             state.mouseSteerInput = 0;
+        } else {
+            const effectiveDx = Math.sign(dx) * (Math.abs(dx) - STEER_DEADZONE_PX);
+            state.mouseSteerInput = Math.max(-1, Math.min(1, effectiveDx / (STEER_FULL_RANGE_PX - STEER_DEADZONE_PX)));
         }
     });
 
@@ -357,12 +275,12 @@ const bleRoles = {
     trainer: {
         sensor: bleTrainer, buttonId: 'connectBleBtn', idleLabel: 'Connect device',
         errorMsg: 'Could not connect to Wahoo KICKR via Bluetooth.',
-        afterConnect: () => { if (state.simMode) toggleSimMode(false); }
+        afterConnect: syncSimModeWithPowerDevices
     },
     rower: {
         sensor: bleRower, buttonId: 'connectRowerBleBtn', idleLabel: 'Connect Concept2',
         errorMsg: 'Could not connect to Concept2 PM5 via Bluetooth.',
-        afterConnect: () => { if (state.simMode) toggleSimMode(false); }
+        afterConnect: syncSimModeWithPowerDevices
     },
     hrm: {
         sensor: bleHrmSensor, buttonId: 'connectHrmBleBtn', idleLabel: 'Pair',
@@ -379,8 +297,7 @@ const bleRoles = {
     },
     steer: {
         sensor: bleSteeringSensor, buttonId: 'connectSteerBleBtn', idleLabel: 'Pair',
-        errorMsg: 'Could not connect to Elite Sterzo / Rizer steering device.',
-        afterConnect: () => { if (!state.steeringEnabled) setSteeringEnabled(true); }
+        errorMsg: 'Could not connect to Elite Sterzo / Rizer steering device.'
     }
 };
 
@@ -603,12 +520,6 @@ function regenerateSessionWindProfile() {
         state.gradientProfile = buildSessionGradientProfile();
     }
     syncGradientAtSecond(state.elapsedSec);
-    if (state.simMode && state.simAutoJitter) {
-        const targetW = getTargetWattsAtSecond(state.workout, state.elapsedSec, state.ftp);
-        state.actualWatts = targetW;
-        document.getElementById('simWattSlider').value = targetW;
-        document.getElementById('simWattReadout').textContent = `${targetW} W`;
-    }
     if (dragon3D) {
         dragon3D.refreshCanyonElevationProfile();
     }
@@ -623,23 +534,15 @@ function regenerateSessionWindProfile() {
     updateLiveHud();
 }
 
-const ergLockCheckEl = document.getElementById('ergLockCheck');
-if (ergLockCheckEl) {
-    ergLockCheckEl.checked = state.resistanceMode === 'erg';
-    ergLockCheckEl.addEventListener('change', (e) => {
-        if (state.ghost && state.ghost.resistanceMode !== null) {
-            e.target.checked = state.ghost.resistanceMode === 'erg';
-            return;
-        }
-        state.resistanceMode = e.target.checked ? 'erg' : 'hilly';
+document.querySelectorAll('input[name="terrainMode"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+        if (!radio.checked || (state.ghost && state.ghost.resistanceMode !== null)) return;
+        state.resistanceMode = radio.value;
         regenerateSessionWindProfile();
     });
-}
-
-document.getElementById('simToggleBtn').addEventListener('click', () => toggleSimMode());
+});
 
 document.getElementById('simWattSlider').addEventListener('input', (e) => {
-    setSimAutoFollow(false);
     state.actualWatts = parseInt(e.target.value, 10) || 0;
     document.getElementById('simWattReadout').textContent = `${state.actualWatts} W`;
     syncZeroWattPauseState();
@@ -653,15 +556,6 @@ document.getElementById('simSnapTargetBtn').addEventListener('click', () => {
     document.getElementById('simWattReadout').textContent = `${targetW} W`;
     syncZeroWattPauseState();
     updateLiveHud();
-});
-
-['simAutoFollowCheck', 'gameSimAutoFollowCheck'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) {
-        el.addEventListener('change', (e) => {
-            setSimAutoFollow(e.target.checked);
-        });
-    }
 });
 
 function syncSoundButtonsUI() {
@@ -827,6 +721,7 @@ function drawBottomTimelineOverlayOnScreenshot(ctx, width, height, pxRatio) {
 
     // Resistance Mode & Slope / ERG Pill
     const shortModeLabels = {
+        flat: 'Flat',
         hilly: 'Hilly',
         erg: 'ERG Lock'
     };
@@ -1077,11 +972,6 @@ if (compactFinishWorkoutBtnEl) {
     });
 }
 
-document.getElementById('compactShowSettingsBtn').addEventListener('click', () => {
-    pauseFlight();
-    setScreen('pairing');
-});
-
 // Screen Wizard Navigation Event Listeners
 document.getElementById('splashStartBtn').addEventListener('click', () => {
     soundEngine.init();
@@ -1122,12 +1012,6 @@ document.getElementById('timelineCanvas').addEventListener('click', (e) => {
         const targetSec = Math.floor((clickX / plotW) * state.workout.totalDuration);
         state.elapsedSec = Math.max(0, Math.min(state.workout.totalDuration - 1, targetSec));
         syncGradientAtSecond(state.elapsedSec);
-        if (state.simMode && state.simAutoJitter) {
-            const targetW = getTargetWattsAtSecond(state.workout, state.elapsedSec, state.ftp);
-            state.actualWatts = targetW;
-            document.getElementById('simWattSlider').value = targetW;
-            document.getElementById('simWattReadout').textContent = `${targetW} W`;
-        }
         if (dragon3D) {
             dragon3D.seedInitialGatesAndObstacles(true);
         }
@@ -1189,16 +1073,10 @@ document.getElementById('summaryFlyAgainBtn').addEventListener('click', () => {
         state.ftp = savedFtp;
         document.getElementById('ftpInput').value = savedFtp;
     }
-    const savedSteering = localStorage.getItem('loop_kicker_journey_steering_enabled');
     syncSoundButtonsUI();
     applyMusicEnabled(localStorage.getItem('loop_kicker_journey_music_enabled') !== 'false');
-    if (savedSteering === 'false') {
-        setSteeringEnabled(false);
-    } else {
-        setSteeringEnabled(true);
-    }
     loadWorkoutFromXml(PRESET_WORKOUTS.kickr_arcade, 'kickr_arcade');
-    toggleSimMode(true);
+    setSimMode(true);
     setScreen('splash');
 
     dragon3D = new DragonSky3DEngine(document.getElementById('threeCanvasContainer'));

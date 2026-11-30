@@ -50,11 +50,6 @@ function updateHeaderAndSetupVisibility() {
         }
     });
 
-    const fireContainer = document.getElementById('fireBreathContainer');
-    if (fireContainer) {
-        fireContainer.classList.toggle('hidden', !areObstaclesEnabled());
-    }
-
     updateAvatarReadySummaryUI();
 }
 
@@ -201,7 +196,6 @@ const phoneSteeringSensor = new PhoneWebRtcSteeringSensor(
         const disconnectBtn = document.getElementById('phoneSteerDisconnectBtn');
         updatePairingButton('connectPhoneSteerBtn', 'phoneSteerStatusText', 'phoneSteerStatusDot', status, label);
         if (status === 'connected') {
-            if (!state.steeringEnabled) setSteeringEnabled(true);
             if (modalStatus) {
                 modalStatus.textContent = 'Phone connected! Turn handlebar to steer.';
                 modalStatus.className = 'font-bold text-blue-300';
@@ -244,6 +238,7 @@ const bleTrainer = new WahooKickrBluetooth(
     },
     (status, label) => {
         updatePairingButton('connectBleBtn', 'bleStatusText', 'bleStatusDot', status, label);
+        if (status === 'disconnected' && typeof syncSimModeWithPowerDevices === 'function') syncSimModeWithPowerDevices();
     }
 );
 
@@ -268,6 +263,7 @@ const bleRower = new BleConcept2Rower(
     },
     (status, label) => {
         updatePairingButton('connectRowerBleBtn', 'bleRowerStatusText', 'bleRowerStatusDot', status, label);
+        if (status === 'disconnected' && typeof syncSimModeWithPowerDevices === 'function') syncSimModeWithPowerDevices();
     }
 );
 

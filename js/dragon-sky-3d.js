@@ -3634,12 +3634,9 @@ class DragonSky3DEngine {
         // Steering left/right adjusts the dragon's heading (yaw) and bank (roll) like an aircraft,
         // and the dragon's 3D X position advances according to `Math.sin(this.dragonHeadingAngle) * forwardSpeed * dt`,
         // while bounded so the dragon can never leave the canyon.
-        // When steering is turned off (`!state.steeringEnabled`), the dragon automatically steers horizontally through the gates!
         const currentCourseX = getSimulatedTurnOffsetX(this.flightZ);
         const canyonDeltaX = currentCourseX - prevCourseX;
         const canyonTangentHeading = Math.atan(-getSimulatedTurnDerivativeX(this.flightZ));
-        const lookaheadCourseX = getSimulatedTurnOffsetX(this.flightZ - 22);
-        const turnDelta = lookaheadCourseX - currentCourseX;
 
         const keyboardSteerInput = (state.steerRightPressed ? 1 : 0) - (state.steerLeftPressed ? 1 : 0);
         const mouseSteerInput = state.mouseSteerInput || 0;
@@ -3649,136 +3646,121 @@ class DragonSky3DEngine {
         const rawSteerInput = keyboardSteerInput !== 0
             ? keyboardSteerInput
             : (mouseSteerInput !== 0 ? mouseSteerInput : sensorSteerInput);
-        const steerInput = state.steeringEnabled
-            ? Math.max(-1, Math.min(1, rawSteerInput))
-            : 0;
+        const steerInput = Math.max(-1, Math.min(1, rawSteerInput));
         const stepDt = Math.min(0.05, Math.max(0.001, dt));
 
-        if (!state.steeringEnabled) {
-            // Auto-steer horizontally through the gates along the canyon centerline
-            this.dragonWorldX = currentCourseX;
-            this.dragonSteerOffsetX = 0;
-            this.dragonHeadingAngle = canyonTangentHeading;
-            this.dragonHeadingVelocity = 0;
-            this.dragonLateralVelocityX = 0;
-            this.wallContactSide = 0;
-            state.dragonWorldX = this.dragonWorldX;
-            state.dragonSteerOffsetX = 0;
-            state.dragonHeadingAngle = this.dragonHeadingAngle;
+        // If the dragon is touching a canyon wall, keep it aligned with the canyon direction
+        // while allowing steering inward away from the wall immediately
+        if (this.wallContactSide === -1) {
+            if (steerInput <= 0 || this.dragonHeadingAngle < canyonTangentHeading) {
+                this.dragonHeadingAngle = canyonTangentHeading;
+            }
+            if (steerInput <= 0 && this.dragonHeadingVelocity < 0) {
+                this.dragonHeadingVelocity = 0;
+            }
+        } else if (this.wallContactSide === 1) {
+            if (steerInput >= 0 || this.dragonHeadingAngle > canyonTangentHeading) {
+                this.dragonHeadingAngle = canyonTangentHeading;
+            }
+            if (steerInput >= 0 && this.dragonHeadingVelocity > 0) {
+                this.dragonHeadingVelocity = 0;
+            }
+        }
+
+        const useDirectPhoneHeading = phoneSteeringSensor.connected && !bleSteeringSensor.connected && keyboardSteerInput === 0 && mouseSteerInput === 0;
+        const minHeading = canyonTangentHeading - DRAGON_MAX_HEADING_ANGLE;
+        const maxHeading = canyonTangentHeading + DRAGON_MAX_HEADING_ANGLE;
+
+        if (useDirectPhoneHeading) {
+            // Phone steering directly sets the avatar's absolute heading angle
+            let targetHeading = Math.max(
+                minHeading,
+                Math.min(maxHeading, canyonTangentHeading + steerInput * DRAGON_MAX_HEADING_ANGLE)
+            );
+            if (this.wallContactSide === -1 && targetHeading < canyonTangentHeading) {
+                targetHeading = canyonTangentHeading;
+            } else if (this.wallContactSide === 1 && targetHeading > canyonTangentHeading) {
+                targetHeading = canyonTangentHeading;
+            }
+            const prevHeading = this.dragonHeadingAngle;
+            const nextHeading = prevHeading + (targetHeading - prevHeading) * Math.min(1, stepDt * DRAGON_STEER_INERTIA_ACCEL * 2.0);
+            this.dragonHeadingAngle = Math.abs(targetHeading - nextHeading) < 0.0005 ? targetHeading : nextHeading;
+            this.dragonHeadingVelocity = (this.dragonHeadingAngle - prevHeading) / stepDt;
+            if (Math.abs(this.dragonHeadingVelocity) < 0.001) {
+                this.dragonHeadingVelocity = 0;
+            }
         } else {
-            // If the dragon is touching a canyon wall, keep it aligned with the canyon direction
-            // while allowing steering inward away from the wall immediately
-            if (this.wallContactSide === -1) {
-                if (steerInput <= 0 || this.dragonHeadingAngle < canyonTangentHeading) {
-                    this.dragonHeadingAngle = canyonTangentHeading;
-                }
-                if (steerInput <= 0 && this.dragonHeadingVelocity < 0) {
-                    this.dragonHeadingVelocity = 0;
-                }
-            } else if (this.wallContactSide === 1) {
-                if (steerInput >= 0 || this.dragonHeadingAngle > canyonTangentHeading) {
-                    this.dragonHeadingAngle = canyonTangentHeading;
-                }
-                if (steerInput >= 0 && this.dragonHeadingVelocity > 0) {
-                    this.dragonHeadingVelocity = 0;
-                }
+            // Smooth rotational inertia for left/right steering: accelerate turn rate on input, coast smoothly to 0 on release
+            const targetYawRate = steerInput * DRAGON_HEADING_TURN_RATE;
+            const steerInertiaRate = steerInput !== 0 ? DRAGON_STEER_INERTIA_ACCEL : DRAGON_STEER_INERTIA_DAMPING;
+            this.dragonHeadingVelocity += (targetYawRate - this.dragonHeadingVelocity) * Math.min(1, stepDt * steerInertiaRate);
+            if (steerInput === 0 && Math.abs(this.dragonHeadingVelocity) < 0.001) {
+                this.dragonHeadingVelocity = 0;
             }
-
-            const useDirectPhoneHeading = phoneSteeringSensor.connected && !bleSteeringSensor.connected && keyboardSteerInput === 0 && mouseSteerInput === 0;
-            const minHeading = canyonTangentHeading - DRAGON_MAX_HEADING_ANGLE;
-            const maxHeading = canyonTangentHeading + DRAGON_MAX_HEADING_ANGLE;
-
-            if (useDirectPhoneHeading) {
-                // Phone steering directly sets the avatar's absolute heading angle
-                let targetHeading = Math.max(
+            if (this.wallContactSide === -1 && this.dragonHeadingVelocity < 0) {
+                this.dragonHeadingVelocity = 0;
+            } else if (this.wallContactSide === 1 && this.dragonHeadingVelocity > 0) {
+                this.dragonHeadingVelocity = 0;
+            }
+            if (steerInput !== 0 || this.dragonHeadingVelocity !== 0) {
+                this.dragonHeadingAngle = Math.max(
                     minHeading,
-                    Math.min(maxHeading, canyonTangentHeading + steerInput * DRAGON_MAX_HEADING_ANGLE)
+                    Math.min(maxHeading, this.dragonHeadingAngle + this.dragonHeadingVelocity * dt)
                 );
-                if (this.wallContactSide === -1 && targetHeading < canyonTangentHeading) {
-                    targetHeading = canyonTangentHeading;
-                } else if (this.wallContactSide === 1 && targetHeading > canyonTangentHeading) {
-                    targetHeading = canyonTangentHeading;
-                }
-                const prevHeading = this.dragonHeadingAngle;
-                const nextHeading = prevHeading + (targetHeading - prevHeading) * Math.min(1, stepDt * DRAGON_STEER_INERTIA_ACCEL * 2.0);
-                this.dragonHeadingAngle = Math.abs(targetHeading - nextHeading) < 0.0005 ? targetHeading : nextHeading;
-                this.dragonHeadingVelocity = (this.dragonHeadingAngle - prevHeading) / stepDt;
-                if (Math.abs(this.dragonHeadingVelocity) < 0.001) {
-                    this.dragonHeadingVelocity = 0;
-                }
-            } else {
-                // Smooth rotational inertia for left/right steering: accelerate turn rate on input, coast smoothly to 0 on release
-                const targetYawRate = steerInput * DRAGON_HEADING_TURN_RATE;
-                const steerInertiaRate = steerInput !== 0 ? DRAGON_STEER_INERTIA_ACCEL : DRAGON_STEER_INERTIA_DAMPING;
-                this.dragonHeadingVelocity += (targetYawRate - this.dragonHeadingVelocity) * Math.min(1, stepDt * steerInertiaRate);
-                if (steerInput === 0 && Math.abs(this.dragonHeadingVelocity) < 0.001) {
-                    this.dragonHeadingVelocity = 0;
-                }
-                if (this.wallContactSide === -1 && this.dragonHeadingVelocity < 0) {
-                    this.dragonHeadingVelocity = 0;
-                } else if (this.wallContactSide === 1 && this.dragonHeadingVelocity > 0) {
-                    this.dragonHeadingVelocity = 0;
-                }
-                if (steerInput !== 0 || this.dragonHeadingVelocity !== 0) {
-                    this.dragonHeadingAngle = Math.max(
-                        minHeading,
-                        Math.min(maxHeading, this.dragonHeadingAngle + this.dragonHeadingVelocity * dt)
-                    );
-                }
             }
+        }
 
-            // Advance the dragon's 3D world X position along its current heading vector with lateral inertia
-            if (isMovingForward) {
-                const directStepX = Math.sin(this.dragonHeadingAngle) * forwardSpeed * dt;
-                const canyonHeadingStepX = Math.sin(canyonTangentHeading) * forwardSpeed * dt;
-                const targetLateralVelX = (directStepX - canyonHeadingStepX) / Math.max(0.001, dt);
-                this.dragonLateralVelocityX += (targetLateralVelX - this.dragonLateralVelocityX) * Math.min(1, stepDt * DRAGON_LATERAL_VELOCITY_SMOOTHING);
-                if (this.wallContactSide === -1 && this.dragonLateralVelocityX < 0) {
-                    this.dragonLateralVelocityX = 0;
-                } else if (this.wallContactSide === 1 && this.dragonLateralVelocityX > 0) {
-                    this.dragonLateralVelocityX = 0;
-                }
-                this.dragonWorldX += canyonDeltaX + this.dragonLateralVelocityX * dt;
-            } else if (steerInput !== 0 || Math.abs(this.dragonHeadingVelocity) > 0.005 || Math.abs(this.dragonLateralVelocityX) > 0.05) {
-                // Allow gentle lateral maneuvering with inertia when testing steering before pedaling
-                const targetIdleVelX = (steerInput !== 0 || Math.abs(this.dragonHeadingVelocity) > 0.005)
-                    ? Math.sin(this.dragonHeadingAngle - canyonTangentHeading) * 14.0
-                    : 0;
-                this.dragonLateralVelocityX += (targetIdleVelX - this.dragonLateralVelocityX) * Math.min(1, stepDt * DRAGON_LATERAL_VELOCITY_SMOOTHING);
-                if (this.wallContactSide === -1 && this.dragonLateralVelocityX < 0) {
-                    this.dragonLateralVelocityX = 0;
-                } else if (this.wallContactSide === 1 && this.dragonLateralVelocityX > 0) {
-                    this.dragonLateralVelocityX = 0;
-                }
-                this.dragonWorldX += this.dragonLateralVelocityX * dt;
-            } else {
+        // Advance the dragon's 3D world X position along its current heading vector with lateral inertia
+        if (isMovingForward) {
+            const directStepX = Math.sin(this.dragonHeadingAngle) * forwardSpeed * dt;
+            const canyonHeadingStepX = Math.sin(canyonTangentHeading) * forwardSpeed * dt;
+            const targetLateralVelX = (directStepX - canyonHeadingStepX) / Math.max(0.001, dt);
+            this.dragonLateralVelocityX += (targetLateralVelX - this.dragonLateralVelocityX) * Math.min(1, stepDt * DRAGON_LATERAL_VELOCITY_SMOOTHING);
+            if (this.wallContactSide === -1 && this.dragonLateralVelocityX < 0) {
+                this.dragonLateralVelocityX = 0;
+            } else if (this.wallContactSide === 1 && this.dragonLateralVelocityX > 0) {
                 this.dragonLateralVelocityX = 0;
             }
-
-            const canyonClamped = clampDragonWorldXToCanyon(
-                this.dragonWorldX,
-                this.flightZ,
-                this.dragonHeadingAngle,
-                this.camera,
-                steerInput
-            );
-            this.wallContactSide = canyonClamped.hitWallSide;
-            if (canyonClamped.hitWallSide === -1) {
-                // Touching left canyon wall: cancel leftward momentum into the wall, preserve rightward steering away from the wall
-                if (this.dragonLateralVelocityX < 0) this.dragonLateralVelocityX = 0;
-                if (this.dragonHeadingVelocity < 0) this.dragonHeadingVelocity = 0;
-            } else if (canyonClamped.hitWallSide === 1) {
-                // Touching right canyon wall: cancel rightward momentum into the wall, preserve leftward steering away from the wall
-                if (this.dragonLateralVelocityX > 0) this.dragonLateralVelocityX = 0;
-                if (this.dragonHeadingVelocity > 0) this.dragonHeadingVelocity = 0;
+            this.dragonWorldX += canyonDeltaX + this.dragonLateralVelocityX * dt;
+        } else if (steerInput !== 0 || Math.abs(this.dragonHeadingVelocity) > 0.005 || Math.abs(this.dragonLateralVelocityX) > 0.05) {
+            // Allow gentle lateral maneuvering with inertia when testing steering before pedaling
+            const targetIdleVelX = (steerInput !== 0 || Math.abs(this.dragonHeadingVelocity) > 0.005)
+                ? Math.sin(this.dragonHeadingAngle - canyonTangentHeading) * 14.0
+                : 0;
+            this.dragonLateralVelocityX += (targetIdleVelX - this.dragonLateralVelocityX) * Math.min(1, stepDt * DRAGON_LATERAL_VELOCITY_SMOOTHING);
+            if (this.wallContactSide === -1 && this.dragonLateralVelocityX < 0) {
+                this.dragonLateralVelocityX = 0;
+            } else if (this.wallContactSide === 1 && this.dragonLateralVelocityX > 0) {
+                this.dragonLateralVelocityX = 0;
             }
-            this.dragonWorldX = canyonClamped.worldX;
-            this.dragonSteerOffsetX = canyonClamped.offsetX;
-            this.dragonHeadingAngle = canyonClamped.headingAngle;
-            state.dragonWorldX = this.dragonWorldX;
-            state.dragonSteerOffsetX = this.dragonSteerOffsetX;
-            state.dragonHeadingAngle = this.dragonHeadingAngle;
+            this.dragonWorldX += this.dragonLateralVelocityX * dt;
+        } else {
+            this.dragonLateralVelocityX = 0;
         }
+
+        const canyonClamped = clampDragonWorldXToCanyon(
+            this.dragonWorldX,
+            this.flightZ,
+            this.dragonHeadingAngle,
+            this.camera,
+            steerInput
+        );
+        this.wallContactSide = canyonClamped.hitWallSide;
+        if (canyonClamped.hitWallSide === -1) {
+            // Touching left canyon wall: cancel leftward momentum into the wall, preserve rightward steering away from the wall
+            if (this.dragonLateralVelocityX < 0) this.dragonLateralVelocityX = 0;
+            if (this.dragonHeadingVelocity < 0) this.dragonHeadingVelocity = 0;
+        } else if (canyonClamped.hitWallSide === 1) {
+            // Touching right canyon wall: cancel rightward momentum into the wall, preserve leftward steering away from the wall
+            if (this.dragonLateralVelocityX > 0) this.dragonLateralVelocityX = 0;
+            if (this.dragonHeadingVelocity > 0) this.dragonHeadingVelocity = 0;
+        }
+        this.dragonWorldX = canyonClamped.worldX;
+        this.dragonSteerOffsetX = canyonClamped.offsetX;
+        this.dragonHeadingAngle = canyonClamped.headingAngle;
+        state.dragonWorldX = this.dragonWorldX;
+        state.dragonSteerOffsetX = this.dragonSteerOffsetX;
+        state.dragonHeadingAngle = this.dragonHeadingAngle;
         const dragonWorldX = this.dragonWorldX;
 
         // Target sky clearance above the 3D canyon floor vs Dragon actual clearance (almost touching ground when 0 watts).
@@ -3819,14 +3801,10 @@ class DragonSky3DEngine {
         if (isMovingForward || steerInput !== 0 || Math.abs(this.dragonHeadingVelocity) > 0.005 || Math.abs(this.dragonVelocityY) > 0.02) {
             const normalizedYawRate = this.dragonHeadingVelocity / DRAGON_HEADING_TURN_RATE;
             const headingRelToCanyon = this.dragonHeadingAngle - canyonTangentHeading;
-            const autoCourseBank = !state.steeringEnabled
-                ? Math.max(-0.62, Math.min(0.62, -turnDelta * 0.042))
-                : 0;
             const steerVisualRoll = (
                 -steerInput * DRAGON_ROLL_STEER_INPUT_GAIN
                 - normalizedYawRate * DRAGON_ROLL_YAW_RATE_GAIN
                 - headingRelToCanyon * DRAGON_ROLL_HEADING_GAIN
-                + autoCourseBank
             );
             const targetRoll = Math.max(
                 -DRAGON_MAX_ROLL_ANGLE,
@@ -4181,10 +4159,10 @@ class DragonSky3DEngine {
                     ? g.clearanceY
                     : (g.gateY - this.getCanyonFloorElevationAtZ(g.worldZ));
                 const altitudeDiff = Math.abs(this.dragonClearanceY - gateClearance);
-                const horizontalDiff = state.steeringEnabled ? Math.abs(dragonWorldX - g.gateX) : 0;
+                const horizontalDiff = Math.abs(dragonWorldX - g.gateX);
                 const radialDistFromGateCenter = Math.hypot(horizontalDiff, altitudeDiff);
                 const wattError = Math.abs(effectiveWatts - g.targetWatts);
-                const missedGateLeftOrRight = state.steeringEnabled && horizontalDiff > g.donutRadius;
+                const missedGateLeftOrRight = horizontalDiff > g.donutRadius;
                 if (state.actualWatts > 0 && wattError <= tolW && !missedGateLeftOrRight && altitudeDiff <= g.donutRadius && radialDistFromGateCenter <= g.donutRadius) {
                     // Cleared the Donut Gate!
                     g.cleared = true;
@@ -4336,23 +4314,6 @@ class DragonSky3DEngine {
             if (arrow.life <= 0 || arrow.mesh.position.z > this.flightZ + 22) {
                 this.scene.remove(arrow.mesh);
                 this.hunterArrows.splice(i, 1);
-            }
-        }
-
-        // Update Fire Breath availability (ONLY unlocked a few seconds before the next obstacle is reached)
-        const fireStatus = this.getFireWindowStatus();
-        const fireBtn = document.getElementById('fireBreathBtn');
-        const fireBtnText = document.getElementById('fireBreathBtnText');
-        if (fireBtn && fireBtnText) {
-            if (fireStatus.canFire) {
-                const secText = Math.max(0.1, fireStatus.secondsUntilReach).toFixed(1);
-                fireBtn.disabled = false;
-                fireBtn.className = 'px-3 py-1 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-blue-500/20 flex items-center gap-1.5 cursor-pointer active:scale-95 transition';
-                fireBtnText.innerHTML = `&#128293; Fire Breath [SPACE] (-${fireStatus.pointCost} PTS &bull; ${secText}s)`;
-            } else {
-                fireBtn.disabled = true;
-                fireBtn.className = 'px-3 py-1 rounded-xl bg-gray-900/80 border border-gray-700 text-gray-400 font-black text-xs uppercase tracking-wider shadow flex items-center gap-1.5 cursor-not-allowed opacity-70 transition';
-                fireBtnText.innerHTML = `&#128274; Fire Locked (-${fireStatus.pointCost} PTS)`;
             }
         }
 

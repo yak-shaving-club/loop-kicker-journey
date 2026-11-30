@@ -1065,7 +1065,7 @@
                 <div>
                     <span class="text-[11px] font-black uppercase tracking-widest text-blue-400">Step 1 of 3</span>
                     <h2 class="text-xl sm:text-2xl font-black text-white">Pair Devices &amp; Flight Rules</h2>
-                    <p class="text-xs text-gray-400 mt-0.5">Connect Bluetooth trainers, sensors, or handlebar steering and configure gate accuracy &amp; simulator options.</p>
+                    <p class="text-xs text-gray-400 mt-0.5">Connect Bluetooth trainers, sensors, or handlebar steering and configure gameplay options.</p>
                 </div>
             </div>
 
@@ -1182,22 +1182,12 @@
                     </div>
                 </div>
 
-                <!-- Right Column: Gameplay Rules & Simulator Controls -->
+                <!-- Right Column: Gameplay Rules -->
                 <div class="lg:col-span-5 bg-gray-900/70 border border-gray-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
                     <div class="flex flex-col gap-2.5">
                         <h3 class="text-xs font-black uppercase tracking-wider text-blue-300">
-                            Gameplay &amp; Simulator Configuration
+                            Gameplay Configuration
                         </h3>
-
-                        <!-- Steering Enabled Toggle -->
-                        <label for="steeringToggleCheck"
-                               class="flex items-center justify-between gap-3 bg-gray-950/85 hover:bg-gray-900 border border-blue-500/35 rounded-xl p-3 cursor-pointer transition select-none">
-                            <div>
-                                <div id="steeringToggleLabel" class="text-xs font-bold text-blue-300">Steering: ON</div>
-                                <div class="text-[11px] text-gray-400">Steer manually or turn OFF to auto-align with gates</div>
-                            </div>
-                            <input id="steeringToggleCheck" type="checkbox" checked class="w-4 h-4 accent-blue-400 rounded cursor-pointer shrink-0">
-                        </label>
 
                         <!-- Sky Obstacles Toggle -->
                         <label for="obstaclesToggleCheck"
@@ -1209,30 +1199,6 @@
                             <input id="obstaclesToggleCheck" type="checkbox" class="w-4 h-4 accent-blue-500 rounded cursor-pointer shrink-0">
                         </label>
 
-                        <!-- Sim Mode Toggle & Auto-Fly Target Gate -->
-                        <div class="bg-gray-950/85 border border-blue-500/35 rounded-xl p-3 flex flex-col gap-2.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="text-xs font-bold text-blue-300">Virtual Trainer Simulator</div>
-                                    <div class="text-[11px] text-gray-400">Ride without a Bluetooth trainer</div>
-                                </div>
-                                <button id="simToggleBtn" type="button"
-                                        class="px-2.5 py-2 rounded-xl font-semibold text-xs flex items-center gap-1.5 bg-blue-500/20 text-blue-300 border border-blue-500/40 transition cursor-pointer shrink-0">
-                                    <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                                    </svg>
-                                    <span id="simToggleText">Sim Mode: ON</span>
-                                </button>
-                            </div>
-
-                            <label for="simAutoFollowCheck" class="flex items-center justify-between gap-2 pt-2 border-t border-gray-800/80 text-xs text-gray-200 cursor-pointer select-none">
-                                <div>
-                                    <span class="font-bold text-blue-300">Auto-Fly Target Gate</span>
-                                    <span class="block text-[11px] text-gray-400">Automatically match target watts in Sim Mode</span>
-                                </div>
-                                <input id="simAutoFollowCheck" type="checkbox" class="w-4 h-4 accent-blue-500 rounded cursor-pointer shrink-0">
-                            </label>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -1276,7 +1242,7 @@
                 </div>
             </div>
 
-            <!-- Rider FTP & Resistance/Wind Mode -->
+            <!-- Rider FTP & Terrain Mode -->
             <div class="mt-4 flex flex-wrap items-center gap-2.5 bg-gray-900/75 border border-gray-800 rounded-2xl p-3">
                 <!-- Rider FTP -->
                 <div class="flex items-center gap-1.5 bg-gray-950/90 border border-gray-800 rounded-xl px-2.5 py-1.5 text-xs">
@@ -1286,12 +1252,19 @@
                     <span class="text-gray-500">W</span>
                 </div>
 
-                <!-- ERG Lock Toggle -->
-                <label id="ergLockToggleWrapper" for="ergLockCheck"
-                       class="flex items-center gap-2 bg-gray-950/90 border border-gray-800 rounded-xl px-2.5 py-1.5 text-xs cursor-pointer select-none">
-                    <input id="ergLockCheck" type="checkbox" class="w-3.5 h-3.5 accent-blue-400 rounded cursor-pointer">
-                    <span class="font-bold text-blue-300">ERG Lock</span>
-                </label>
+                <fieldset id="terrainModeOptions" class="flex flex-wrap items-center gap-3 bg-gray-950/90 border border-gray-800 rounded-xl px-2.5 py-1.5 text-xs">
+                    <legend class="sr-only">Terrain</legend>
+                    <span class="text-gray-400 font-semibold">Terrain:</span>
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="radio" name="terrainMode" value="flat" class="w-3.5 h-3.5 accent-blue-400">
+                        <span class="font-bold text-blue-300">Flat</span>
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="radio" name="terrainMode" value="hilly" checked class="w-3.5 h-3.5 accent-blue-400">
+                        <span class="font-bold text-blue-300">Hilly</span>
+                    </label>
+                    <span id="legacyErgTerrainLabel" class="hidden font-bold text-blue-300">ERG Lock (legacy ghost)</span>
+                </fieldset>
             </div>
 
             <!-- Selected Workout Profile Preview Card -->
@@ -1505,43 +1478,25 @@
     <div id="screenGame" data-screen="game"
          class="hidden fixed inset-0 z-20 pointer-events-none flex-col justify-between p-2.5 sm:p-4 overflow-hidden">
 
+        <div id="powerHint" role="status" aria-live="polite" aria-atomic="true"
+             class="hidden absolute left-1/2 top-[40%] -translate-x-1/2 pointer-events-none">
+            <span id="powerHintText" class="power-hint inline-block font-black font-mono text-center text-red-400 text-2xl select-none drop-shadow-[0_0_12px_rgba(248,113,113,0.9)]"></span>
+        </div>
+
         <!-- TOP FLOATING STACK: IN-FLIGHT BAR & ARCADE SCORE HUD -->
         <div class="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-stretch gap-2 w-full max-w-[1600px] mx-auto pointer-events-none">
 
             <!-- Compact In-Flight Control Bar -->
-            <section id="activeTrainingControlBar" class="w-fit max-w-full min-h-[100px] justify-self-start bg-gray-950/75 backdrop-blur-md border border-gray-800/90 rounded-2xl px-3 py-1.5 shadow-lg flex flex-wrap items-center gap-2 pointer-events-auto">
-                <button id="compactShowSettingsBtn" type="button"
-                        class="px-2.5 py-1.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold text-xs border border-gray-700 cursor-pointer transition"
-                        title="Open Pairing, Training &amp; Avatar setup screens">
-                    Setup
+            <section id="activeTrainingControlBar" class="w-fit max-w-full self-start justify-self-start bg-gray-950/75 backdrop-blur-md border border-gray-800/90 rounded-2xl px-3 py-1.5 shadow-lg flex flex-wrap items-center gap-2 pointer-events-auto">
+                <button id="finishWorkoutBtn" type="button" disabled
+                        class="px-3 py-1.5 rounded-xl bg-blue-600/90 hover:bg-blue-500 disabled:opacity-40 disabled:pointer-events-none text-white font-bold text-xs flex items-center gap-1 whitespace-nowrap shrink-0 border border-blue-400/30 transition cursor-pointer">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span>End Race</span>
                 </button>
 
-                <label for="compactSteeringToggleCheck"
-                       class="flex items-center gap-1.5 bg-gray-900/90 hover:bg-gray-800 border border-blue-500/40 rounded-xl px-2.5 py-1 text-xs cursor-pointer transition select-none"
-                       title="Toggle manual left/right dragon steering on or off. When turned off, the dragon automatically steers horizontally through the gates!">
-                    <input id="compactSteeringToggleCheck" type="checkbox" checked class="accent-blue-400 rounded cursor-pointer">
-                    <span id="compactSteeringToggleLabel" class="font-bold text-blue-300">Steering: ON</span>
-                </label>
-
-                <div id="fireBreathContainer" class="hidden">
-                    <button id="fireBreathBtn" type="button" disabled
-                            class="px-3 py-1 rounded-xl bg-gray-900/80 border border-gray-700 text-gray-400 font-black text-xs uppercase tracking-wider shadow flex items-center gap-1.5 cursor-not-allowed opacity-70 transition">
-                        <span id="fireBreathBtnText">&#128274; Fire Locked</span>
-                    </button>
-                </div>
-
-                <!-- Sound & Adaptive Music Toggles -->
-                <button id="soundToggleBtn" type="button"
-                        class="p-1.5 rounded-xl bg-gray-800/90 hover:bg-gray-700 text-blue-400 border border-gray-700 transition cursor-pointer"
-                        title="Toggle arcade audio synthesizer">
-                    <svg id="soundOnIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
-                    </svg>
-                    <svg id="soundOffIcon" class="w-4 h-4 hidden text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
-                    </svg>
-                </button>
-
+                <!-- Adaptive Music & Sound Toggles -->
                 <button id="musicToggleBtn" type="button"
                         class="p-1.5 rounded-xl bg-gray-800/90 hover:bg-gray-700 text-blue-400 border border-gray-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         title="Toggle adaptive music (tempo &amp; mood follow the target watts of the rings ahead)">
@@ -1550,6 +1505,17 @@
                     </svg>
                     <svg id="musicOffIcon" class="w-4 h-4 hidden text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM3 3l18 18"/>
+                    </svg>
+                </button>
+
+                <button id="soundToggleBtn" type="button"
+                        class="p-1.5 rounded-xl bg-gray-800/90 hover:bg-gray-700 text-blue-400 border border-gray-700 transition cursor-pointer"
+                        title="Toggle arcade audio synthesizer">
+                    <svg id="soundOnIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                    </svg>
+                    <svg id="soundOffIcon" class="w-4 h-4 hidden text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
                     </svg>
                 </button>
 
@@ -1572,10 +1538,6 @@
                             class="px-2 py-0.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 text-xs font-bold whitespace-nowrap cursor-pointer transition">
                         Lock 100% Gate Altitude
                     </button>
-                    <label class="flex items-center gap-1.5 text-xs text-gray-300 whitespace-nowrap cursor-pointer">
-                        <input id="gameSimAutoFollowCheck" type="checkbox" class="accent-blue-500 rounded">
-                        <span>Auto-Fly Target Gate</span>
-                    </label>
                 </div>
 
                 <!-- Flight Session Action Buttons -->
@@ -1589,13 +1551,6 @@
                     <span id="screenshotBtnText">Screenshot</span>
                 </button>
 
-                <button id="finishWorkoutBtn" type="button" disabled
-                        class="px-3 py-1.5 rounded-xl bg-blue-600/90 hover:bg-blue-500 disabled:opacity-40 disabled:pointer-events-none text-white font-bold text-xs flex items-center gap-1 whitespace-nowrap shrink-0 border border-blue-400/30 transition cursor-pointer">
-                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    <span>End Race</span>
-                </button>
             </section>
 
             <!-- Centered Live Telemetry: Heart Rate, Watts & Cadence -->
@@ -1788,6 +1743,7 @@
                         <span id="summaryHeaderBadge" class="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
                             DRAGON FLIGHT COMPLETED
                         </span>
+                        <span id="summaryTerrainMode" class="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-gray-800 text-blue-300 border border-gray-700"></span>
                         <span id="summaryGhostResult" class="hidden text-xs font-bold text-blue-300"></span>
                     </div>
                     <h2 class="text-lg sm:text-2xl font-black text-white mt-1 leading-tight truncate" id="summaryWorkoutTitle">

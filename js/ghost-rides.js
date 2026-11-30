@@ -6,7 +6,6 @@ const GHOST_FILE_VERSION = 2;
 // Version 1 samples also stored cumulative distance: [workoutSecond, watts, distanceMeters, score]
 const GHOST_LEGACY_FILE_VERSION = 1;
 const GHOST_MAX_SECONDS = 6 * 3600;
-const GHOST_RESISTANCE_MODES = new Set(['hilly', 'erg']);
 // Only Hilly mode has a non-flat terrain profile
 const GHOST_WIND_COURSE_MODES = new Set(['hilly']);
 
@@ -142,26 +141,23 @@ function updateGhostUI() {
     renderWorkoutGhostRides();
 }
 
-// Replaying a ghost ride uses the mode it was recorded in (Hilly or ERG Lock)
+// Replaying a ghost ride uses the mode it was recorded in.
 function syncResistanceModeLock() {
-    const checkbox = document.getElementById('ergLockCheck');
-    const wrapper = document.getElementById('ergLockToggleWrapper');
-    if (!checkbox) return;
+    const wrapper = document.getElementById('terrainModeOptions');
+    const radios = document.querySelectorAll('input[name="terrainMode"]');
     const locked = Boolean(state.ghost && state.ghost.resistanceMode !== null);
     if (locked) {
         state.resistanceMode = state.ghost.resistanceMode;
+    } else if (state.resistanceMode === 'erg') {
+        state.resistanceMode = 'hilly';
     }
-    checkbox.checked = state.resistanceMode === 'erg';
-    checkbox.disabled = locked;
-    if (wrapper) {
-        wrapper.classList.toggle('opacity-60', locked);
-        wrapper.classList.toggle('cursor-not-allowed', locked);
-        wrapper.classList.toggle('cursor-pointer', !locked);
-        wrapper.title = locked ? 'Mode is fixed by the loaded ghost ride' : '';
-    }
-    checkbox.classList.toggle('cursor-not-allowed', locked);
-    checkbox.classList.toggle('cursor-pointer', !locked);
-    checkbox.title = locked ? 'Mode is fixed by the loaded ghost ride' : '';
+    radios.forEach((radio) => {
+        radio.checked = radio.value === state.resistanceMode;
+        radio.disabled = locked;
+    });
+    wrapper.classList.toggle('opacity-60', locked);
+    wrapper.title = locked ? 'Terrain is fixed by the loaded ghost ride' : '';
+    document.getElementById('legacyErgTerrainLabel').classList.toggle('hidden', state.resistanceMode !== 'erg');
 }
 
 function updateGhostHud() {
@@ -203,8 +199,10 @@ function setGhostRide(ghost) {
 }
 
 function clearGhostRide() {
+    const hadGhost = Boolean(state.ghost);
     const hadGhostFtp = Boolean(state.ghost && state.ghost.ftp !== null);
     setGhostRide(null);
+    if (hadGhost) regenerateSessionWindProfile();
     if (hadGhostFtp) restoreRiderFtp();
 }
 
@@ -228,8 +226,6 @@ function loadGhostRideFromText(text, fileName = null) {
     const presetKey = selectPresetMatchingXml(ghost.workoutXml);
     if (ghost.resistanceMode !== null) {
         state.resistanceMode = ghost.resistanceMode;
-        const ergCheck = document.getElementById('ergLockCheck');
-        if (ergCheck) ergCheck.checked = ghost.resistanceMode === 'erg';
     }
     loadWorkoutFromXml(ghost.workoutXml, presetKey);
     setGhostRide(ghost);
@@ -246,8 +242,8 @@ function loadGhostRideFromText(text, fileName = null) {
 // Best scores & ghost rides of the selected workout (Training Selection), served by server.js
 // -------------------------------------------------------------------------
 const GHOST_RIDES_API_URL = 'api/ghostrides';
-const GHOST_MODE_LABELS = { hilly: 'Hilly', erg: 'ERG Lock' };
-const GHOST_MODE_ORDER = ['hilly', 'erg'];
+const GHOST_MODE_LABELS = { flat: 'Flat', hilly: 'Hilly', erg: 'ERG Lock (legacy)' };
+const GHOST_MODE_ORDER = ['flat', 'hilly', 'erg'];
 const GHOST_LEADERBOARD_SIZE = 3;
 const GHOST_RANK_MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -557,28 +553,23 @@ async function saveRideToServer() {
     }
 }
 
-function toggleSimMode(forceState) {
-    state.simMode = typeof forceState === 'boolean' ? forceState : !state.simMode;
+// Sim mode (keyboard/mouse watts) is active whenever no power-source trainer or rower is connected.
+function syncSimModeWithPowerDevices() {
+    const powerDeviceConnected = bleTrainer.connected || bleRower.connected;
+    if (state.simMode === powerDeviceConnected) setSimMode(!powerDeviceConnected);
+}
+
+function setSimMode(enabled) {
+    state.simMode = enabled;
     const bar = document.getElementById('simControlBar');
-    const text = document.getElementById('simToggleText');
-    const btn = document.getElementById('simToggleBtn');
     if (state.simMode) {
         bar.classList.remove('hidden');
-        text.textContent = 'Sim Mode: ON';
-        btn.className = 'px-2.5 py-2 rounded-xl font-semibold text-xs flex items-center gap-1.5 bg-blue-500/20 text-blue-300 border border-blue-500/40 transition cursor-pointer';
-        if (state.simAutoJitter && state.workout) {
-            const targetW = getTargetWattsAtSecond(state.workout, state.elapsedSec, state.ftp);
-            state.actualWatts = targetW;
-        } else {
-            const sliderVal = parseInt(document.getElementById('simWattSlider').value, 10);
-            state.actualWatts = !isNaN(sliderVal) ? Math.max(0, sliderVal) : 0;
-        }
+        const sliderVal = parseInt(document.getElementById('simWattSlider').value, 10);
+        state.actualWatts = !isNaN(sliderVal) ? Math.max(0, sliderVal) : 0;
         document.getElementById('simWattSlider').value = state.actualWatts;
         document.getElementById('simWattReadout').textContent = `${state.actualWatts} W`;
     } else {
         bar.classList.add('hidden');
-        text.textContent = 'Sim Mode: OFF';
-        btn.className = 'px-2.5 py-2 rounded-xl font-semibold text-xs flex items-center gap-1.5 bg-gray-800/90 hover:bg-gray-700 text-gray-300 border border-gray-700 transition cursor-pointer';
         if (!bleTrainer.connected && !bleRower.connected) {
             state.actualWatts = 0;
             if (!bleCadenceSensor.connected) state.cadence = 0;

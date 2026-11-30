@@ -1,6 +1,32 @@
 // =========================================================================
 // 9. LIVE HUD UPDATER & 1HZ WORKOUT TICK
 // =========================================================================
+let powerHintDirection = null;
+
+function updatePowerHint(targetWatts, toleranceWatts) {
+    const hint = document.getElementById('powerHint');
+    const hintText = document.getElementById('powerHintText');
+    const direction = state.currentScreen === 'game' && state.isRunning && !state.isCountdownActive && state.actualWatts > 0
+        ? (state.actualWatts < targetWatts - toleranceWatts ? 'low'
+            : state.actualWatts > targetWatts + toleranceWatts ? 'high' : null)
+        : null;
+
+    if (!direction) {
+        powerHintDirection = null;
+        hint.classList.add('hidden');
+        hintText.textContent = '';
+        return;
+    }
+
+    if (direction === powerHintDirection) return;
+
+    powerHintDirection = direction;
+    hint.classList.add('hidden');
+    hintText.textContent = direction === 'low' ? '↑ More power' : '↓ Less power';
+    void hint.offsetWidth;
+    hint.classList.remove('hidden');
+}
+
 function updateLiveHud() {
     if (!state.workout) return;
     updateGhostHud();
@@ -30,10 +56,12 @@ function updateLiveHud() {
     if (targetGradEl) targetGradEl.textContent = formattedTarget;
 
     const modeLabels = {
+        flat: 'Flat',
         hilly: 'Hilly',
         erg: 'ERG Lock'
     };
     const shortModeLabels = {
+        flat: 'Flat',
         hilly: 'Hilly',
         erg: 'ERG Lock'
     };
@@ -81,6 +109,7 @@ function updateLiveHud() {
     updateStreakBar();
     const actualWattsEl = document.getElementById('actualWattsDisplay');
     if (actualWattsEl) actualWattsEl.textContent = formatSwissNumber(state.actualWatts);
+    updatePowerHint(targetWatts, tolW);
     const heartRateEl = document.getElementById('heartRateDisplay');
     if (heartRateEl) {
         heartRateEl.textContent = (state.heartRate !== null && state.heartRate > 0)
@@ -497,13 +526,7 @@ function executeWorkoutTick() {
 
     if (state.simMode) {
         const slider = document.getElementById('simWattSlider');
-        if (state.simAutoJitter) {
-            state.actualWatts = Math.max(0, targetWatts);
-            slider.value = state.actualWatts;
-            document.getElementById('simWattReadout').textContent = `${state.actualWatts} W`;
-        } else {
-            state.actualWatts = parseInt(slider.value, 10) || 0;
-        }
+        state.actualWatts = parseInt(slider.value, 10) || 0;
         if (!bleCadenceSensor.connected) {
             state.cadence = state.actualWatts > 0 ? Math.round(88 + (Math.random() - 0.5) * 6) : 0;
         }
@@ -545,11 +568,9 @@ function executeWorkoutTick() {
         ? (typeof dragon3D.dragonClearanceY === 'number' ? dragon3D.dragonClearanceY : dragon3D.dragonCurrentY)
         : Infinity;
     const dragonAltitudeDiff = Math.abs(dragonClearanceY - gateY);
-    const dragonHorizontalDiff = state.steeringEnabled
-        ? (dragon3D ? Math.abs(dragon3D.dragonSteerOffsetX) : Math.abs(state.dragonSteerOffsetX || 0))
-        : 0;
+    const dragonHorizontalDiff = dragon3D ? Math.abs(dragon3D.dragonSteerOffsetX) : Math.abs(state.dragonSteerOffsetX || 0);
     const radialDistFromGateCenter = Math.hypot(dragonHorizontalDiff, dragonAltitudeDiff);
-    const missedGateLeftOrRight = state.steeringEnabled && dragonHorizontalDiff > donutRadius;
+    const missedGateLeftOrRight = dragonHorizontalDiff > donutRadius;
     const clearedGateThisSec = Boolean(dragon3D && dragon3D.lastClearedGateWorkoutSec === state.elapsedSec);
     const withinWattTolerance = state.actualWatts > 0 && Math.abs(state.actualWatts - targetWatts) <= tolW;
     const flewThroughDonut = withinWattTolerance && !missedGateLeftOrRight && (clearedGateThisSec || (dragonAltitudeDiff <= donutRadius && radialDistFromGateCenter <= donutRadius));
@@ -625,12 +646,6 @@ function executeWorkoutTick() {
                 bleTrainer.setSimulationGrade(state.currentGradientPct);
             }
         }
-        if (state.simMode && state.simAutoJitter) {
-            const slider = document.getElementById('simWattSlider');
-            state.actualWatts = Math.max(0, nextTargetWatts);
-            slider.value = state.actualWatts;
-            document.getElementById('simWattReadout').textContent = `${state.actualWatts} W`;
-        }
     }
 
     updateLiveHud();
@@ -680,14 +695,6 @@ function beginActiveFlight() {
     }
     state.hasStartedSession = true;
     state.forceShowSetupDuringTraining = false;
-    if (state.simMode && state.simAutoJitter) {
-        const targetW = Math.max(0, getTargetWattsAtSecond(state.workout, state.elapsedSec, state.ftp));
-        state.actualWatts = targetW;
-        const slider = document.getElementById('simWattSlider');
-        const readout = document.getElementById('simWattReadout');
-        if (slider) slider.value = targetW;
-        if (readout) readout.textContent = `${targetW} W`;
-    }
     if (isZeroWattPauseCondition()) {
         state.isRunning = false;
         state.isAutoPaused = true;
@@ -709,14 +716,6 @@ function beginStartCountdown() {
     state.isCountdownActive = true;
     state.countdownRemainingSec = START_COUNTDOWN_SECONDS;
 
-    if (state.simMode && state.simAutoJitter) {
-        const targetW = Math.max(0, getTargetWattsAtSecond(state.workout, state.elapsedSec, state.ftp));
-        state.actualWatts = targetW;
-        const slider = document.getElementById('simWattSlider');
-        const readout = document.getElementById('simWattReadout');
-        if (slider) slider.value = targetW;
-        if (readout) readout.textContent = `${targetW} W`;
-    }
     if (dragon3D) {
         dragon3D.subSec = 0;
         dragon3D.resetGhostToStart();
@@ -898,7 +897,8 @@ function finishWorkoutAndShowSummary() {
         bestOneMinWatts: calculatedFtpResult ? calculatedFtpResult.bestOneMinWatts : null,
         startTimeMs: state.startTimeMs || (Date.now() - metrics.durationSec * 1000),
         endTimeMs: Date.now(),
-        workoutName: state.workout.name
+        workoutName: state.workout.name,
+        resistanceMode: state.resistanceMode
     };
 
     const summaryHeaderBadgeEl = document.getElementById('summaryHeaderBadge');
@@ -947,6 +947,7 @@ function finishWorkoutAndShowSummary() {
     }
 
     document.getElementById('summaryWorkoutTitle').textContent = state.workout.name;
+    document.getElementById('summaryTerrainMode').textContent = GHOST_MODE_LABELS[state.resistanceMode] || state.resistanceMode;
     document.getElementById('summaryRankBadge').textContent = rank;
     document.getElementById('summaryTotalScore').textContent = formatSwissNumber(state.totalScore);
     document.getElementById('summaryMaxStreak').textContent = `Streak ${formatSwissNumber(state.maxStreakSeconds)}s • ${state.gatesPassedCount} Gates • ${state.obstaclesDestroyedCount} Blasted`;

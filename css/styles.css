@@ -77,6 +77,17 @@
 .arcade-text-glow {
     text-shadow: 0 0 12px rgba(251, 146, 60, 0.55), 0 2px 4px rgba(0, 0, 0, 0.9);
 }
+@keyframes power-hint-enter {
+    0% { transform: translateY(0) scale(0.8); }
+    50% { transform: translateY(-28px) scale(1.1); }
+    100% { transform: translateY(-28px) scale(1); }
+}
+.power-hint {
+    animation: power-hint-enter 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+    .power-hint { animation: none; }
+}
 .game-hud-hidden-control {
     display: none !important;
 }
