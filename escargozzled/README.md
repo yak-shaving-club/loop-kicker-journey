@@ -142,8 +142,9 @@ the game still runs, only saving scores fails.
 
 - **Speed** via the power of the Elite Avanti (watts).
 - **Steering** with the Elite Sterzo Smart.
-- Without hardware: arrow keys ↑/↓ for watts, ←/→ for steering.
-  ↑ adds 25 W without an upper cap, so sprint targets remain reachable.
+- **Keyboard:** hold ←/→ or A/D to steer; release to return to the Sterzo input or straight ahead.
+- **Mouse or touch:** drag left/right on the game canvas to steer, releasing to return to the Sterzo input or straight ahead. When no trainer is connected, dragging up/down also adjusts simulated watts.
+- **Simulated watts:** without a trainer, ↑/↓ adjust power by 10 W per key press (25 W with Shift), with no upper cap so sprint targets remain reachable. A connected trainer supplies the power instead.
 - Sounds only start after the first click or key press (browser policy).
 
 ## Customizing
