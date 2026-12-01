@@ -1123,9 +1123,10 @@ function renderPresetWorkoutCards() {
             topRow.appendChild(durSpan);
         }
 
+        const goal = getWorkoutTrainingGoal(key, workout);
         const descP = document.createElement('p');
-        descP.className = 'text-[11px] text-gray-400 line-clamp-2 leading-snug';
-        descP.textContent = workout.description || '';
+        descP.className = goal ? 'text-[11px] text-gray-200 leading-snug' : 'text-[11px] text-gray-400 line-clamp-2 leading-snug';
+        descP.textContent = goal ? goal.description : (workout.description || '');
 
         const footerDiv = document.createElement('div');
         footerDiv.className = 'flex items-center justify-between gap-1.5 text-[10px] font-mono text-gray-300 pt-1 border-t border-gray-800/80';
@@ -1141,6 +1142,12 @@ function renderPresetWorkoutCards() {
         footerDiv.appendChild(catBadge);
 
         card.appendChild(topRow);
+        if (goal) {
+            const goalTitle = document.createElement('div');
+            goalTitle.className = 'text-[11px] font-black text-blue-300 leading-snug';
+            goalTitle.textContent = `Training Goal: ${goal.title}`;
+            card.appendChild(goalTitle);
+        }
         card.appendChild(descP);
         card.appendChild(footerDiv);
 
@@ -1164,7 +1171,17 @@ function loadWorkoutFromXml(xmlString, presetKey = null) {
     const tlTitleEl = document.getElementById('timelineWorkoutTitle');
     if (tlTitleEl) tlTitleEl.textContent = parsed.name;
     const descEl = document.getElementById('workoutDescriptionLabel');
-    if (descEl) descEl.textContent = parsed.description || 'Structured target-watt flight through 3D Sky Donut Gates.';
+    const goal = getWorkoutTrainingGoal(presetKey, parsed);
+    const goalEl = document.getElementById('workoutTrainingGoal');
+    goalEl.classList.toggle('hidden', !goal);
+    if (goal) {
+        document.getElementById('workoutTrainingGoalTitle').textContent = goal.title;
+        document.getElementById('workoutTrainingGoalDescription').textContent = goal.description;
+    }
+    if (descEl) {
+        descEl.classList.toggle('hidden', Boolean(goal));
+        descEl.textContent = parsed.description || 'Structured target-watt flight through 3D Sky Donut Gates.';
+    }
     const durEl = document.getElementById('workoutDurationLabel');
     if (durEl) durEl.textContent = formatDuration(parsed.totalDuration);
     const ftpHintEl = document.getElementById('workoutFtpTestHint');

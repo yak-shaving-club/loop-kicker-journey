@@ -1,6 +1,38 @@
 // =========================================================================
 // 1. PRESET WORKOUTS & ZWIFT (.ZWO) XML PARSER
 // =========================================================================
+const WORKOUT_TRAINING_GOALS = {
+    express30_tabata_micro_bursts: {
+        title: 'VO2max & Sprint Punch',
+        description: 'Maximize the stimulus for your cardiovascular system and anaerobic capacity in minimal time.'
+    },
+    express30_billat_30_30: {
+        title: 'VO2max',
+        description: 'Improve aerobic capacity by keeping oxygen uptake high for longer while limiting fatigue.'
+    },
+    express30_sweet_spot: {
+        title: 'Endurance & Tempo Toughness',
+        description: 'Build endurance and sustained tempo power, even when you are slightly fatigued.'
+    },
+    express30_over_under: {
+        title: 'Threshold Power (FTP)',
+        description: 'Improve threshold power and lactate clearance under load for intense rides.'
+    },
+    express30_low_cadence_strength: {
+        title: 'Climbing & Torque',
+        description: 'Build climbing-specific leg strength and torque through low-cadence pedaling.'
+    }
+};
+
+function getWorkoutTrainingGoal(presetKey, workout) {
+    if (!presetKey || !workout) return null;
+    if (WORKOUT_TRAINING_GOALS[presetKey]) return WORKOUT_TRAINING_GOALS[presetKey];
+    if (!workout.isFtpTest && workout.totalDuration > 0 && workout.totalDuration < 30 * 60) {
+        return { title: 'Fun', description: 'Enjoy the ride!' };
+    }
+    return null;
+}
+
 const PRESET_WORKOUTS = {
     kickr_arcade: `<?xml version="1.0" encoding="UTF-8"?>
 <workout_file>
