@@ -27,7 +27,6 @@
     const sliderEl = document.getElementById('mobileTouchSteerSlider');
     const invertBtn = document.getElementById('mobileInvertToggleBtn');
     const calibrateBtn = document.getElementById('mobileCalibrateBtn');
-    const fireBtn = document.getElementById('mobileFireBtn');
     const debugLogEl = document.getElementById('mobileDebugLog');
 
     const debugLines = [];
@@ -239,17 +238,6 @@
                 try { conn.send({ type: 'recenter' }); } catch (_) {}
             }
             logDiag('Calibrated center (0°)');
-        });
-    }
-
-    if (fireBtn) {
-        fireBtn.addEventListener('click', () => {
-            if (conn && conn.open) {
-                try { conn.send({ type: 'fire' }); } catch (_) {}
-                logDiag('Sent Fire command');
-            } else {
-                logDiag('Fire pressed (not connected to laptop)');
-            }
         });
     }
 

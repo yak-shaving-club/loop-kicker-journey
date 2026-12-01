@@ -20,7 +20,6 @@ const state = {
     currentGradientPct: 0.0,
     targetGradientPct: 0.0,
     gradientProfile: [],
-    renderObstacles: false,
     simMode: true,
     workout: null,
     isRunning: false,
@@ -55,9 +54,6 @@ const state = {
     inZoneSeconds: 0,
     gatesPassedCount: 0,
     birdsHitCount: 0,
-    obstaclesDestroyedCount: 0,
-    obstacleHitsCount: 0,
-    arrowHitsCount: 0,
 
     // Dragon left/right flight-simulator heading & 3D position inside the canyon (bounded so dragon stays in canyon and on screen)
     steerLeftPressed: false,
@@ -703,10 +699,6 @@ function evaluateCanyonSplineAtZ(worldZ) {
 
 function isFtpTestWorkout() {
     return Boolean(state.workout && state.workout.isFtpTest);
-}
-
-function areObstaclesEnabled() {
-    return Boolean(state.renderObstacles && !isFtpTestWorkout());
 }
 
 // Initialize the random canyon path immediately

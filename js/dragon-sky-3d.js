@@ -1,5 +1,5 @@
 // =========================================================================
-// 7. THREE.JS 3D DRAGON SKY GATES & OBSTACLE SIMULATION ENGINE
+// 7. THREE.JS 3D DRAGON SKY GATES SIMULATION ENGINE
 // =========================================================================
 // Cheap, allocation-free deterministic value-noise helpers for natural-looking procedural terrain.
 // Optional `period` wraps the lattice so the result tiles seamlessly (used for textures).
@@ -119,10 +119,6 @@ class DragonSky3DEngine {
         this.startLine = null;
         this.finishLine = null;
         this.ghostBobPhase = 0;
-        this.obstacles = [];
-        this.dragonHunters = [];
-        this.hunterArrows = [];
-        this.fireballs = [];
         this.explosionFragments = [];
         this.cameraShakeTime = 0;
         this.trees = [];
@@ -150,7 +146,6 @@ class DragonSky3DEngine {
         this.baseElapsedSec = 0;
         this.lastSyncedElapsedSec = 0;
         this.subSec = 0;
-        this.gateCounter = 0;
         this.lastClearedGateWorkoutSec = null;
         this.lastClearedGateAltitudeRatio = 0;
 
@@ -197,7 +192,7 @@ class DragonSky3DEngine {
             this.buildVolumetricClouds();
             this.buildFlockOfBirds();
             this.buildActiveAvatar(state.avatarType || 'aero_wyvern');
-            this.seedInitialGatesAndObstacles();
+            this.seedInitialGates();
 
             window.addEventListener('resize', () => this.handleResize());
             this.initialized = true;
@@ -2647,18 +2642,6 @@ class DragonSky3DEngine {
         }
 
 
-        if (gate.linkedObstacle && !gate.linkedObstacle.destroyed && !gate.linkedObstacle.hitTriggered) {
-            const obs = gate.linkedObstacle;
-            if (typeof obs.courseSec === 'number') {
-                obs.worldZ = this.workoutSecToWorldZ(obs.courseSec);
-                obs.obsX = getSimulatedTurnOffsetX(obs.worldZ);
-            }
-            const obsFloorY = this.getCanyonFloorElevationAtZ(obs.worldZ);
-            const obsY = obsFloorY + gateClearanceY;
-            obs.obsY = obsY;
-            obs.group.position.set(obs.obsX, obsY, obs.worldZ);
-        }
-
         this.applyGateCameraFade(gate);
     }
 
@@ -2748,251 +2731,11 @@ class DragonSky3DEngine {
             targetWatts,
             cameraFadeOpacity: 1,
             passed: false,
-            cleared: false,
-            linkedObstacle: null
+            cleared: false
         };
         this.gates.push(gateObj);
 
-        // Optionally spawn a destructible 3D obstacle between gates and evil dragon hunters on the riverbanks when enabled
-        this.gateCounter += 1;
-        if (areObstaclesEnabled() && this.gateCounter % 2 === 0) {
-            const obsCourseSec = resolvedWorkoutSec - 0.48;
-            const obsZ = this.workoutSecToWorldZ(obsCourseSec);
-            const obsY = this.getCanyonFloorElevationAtZ(obsZ) + gateClearanceY;
-            const obs = this.spawnObstacle(obsZ, obsY, obsCourseSec);
-            gateObj.linkedObstacle = obs || null;
-        }
-        if (areObstaclesEnabled()) {
-            const hunterBaseCourseSec = resolvedWorkoutSec - 0.32;
-            this.spawnDragonHunterPair(this.workoutSecToWorldZ(hunterBaseCourseSec), hunterBaseCourseSec);
-        }
         this.syncGateToDesiredWatts(gateObj);
-    }
-
-    /**
-     * Spawns evil Dragon Hunters standing left and right from the river on the riverbanks.
-     * When obstacles are enabled, they aim at the dragon and fire arrows pointed directly at the dragon.
-     */
-    spawnDragonHunter(worldZ, sideSign, courseSec = null) {
-        if (!this.initialized) return null;
-        if (typeof courseSec === 'number') {
-            worldZ = this.workoutSecToWorldZ(courseSec);
-        }
-        const canyonCenterX = getSimulatedTurnOffsetX(worldZ);
-        const bankOffset = sideSign * (11.0 + Math.random() * 4.5); // Left (< -8.5) and right (> +8.5) from the river
-        const hunterX = canyonCenterX + bankOffset;
-        const canyonFloorY = this.getCanyonFloorElevationAtZ(worldZ);
-        const groundY = Math.max(canyonFloorY + 0.2, this.getRenderedGroundHeightAt(bankOffset, worldZ));
-
-        const hunterGroup = new THREE.Group();
-
-        // Dark armored torso & cloak
-        const cloakGeo = new THREE.ConeGeometry(1.15, 3.2, 8);
-        const cloakMat = new THREE.MeshLambertMaterial({ color: 0x1e1b4b, flatShading: true });
-        const cloakMesh = new THREE.Mesh(cloakGeo, cloakMat);
-        cloakMesh.position.y = 1.6;
-        hunterGroup.add(cloakMesh);
-
-        // Crimson shoulder pauldrons
-        const pauldronGeo = new THREE.BoxGeometry(1.9, 0.45, 0.95);
-        const pauldronMat = new THREE.MeshLambertMaterial({ color: 0x991b1b });
-        const pauldronMesh = new THREE.Mesh(pauldronGeo, pauldronMat);
-        pauldronMesh.position.y = 2.75;
-        hunterGroup.add(pauldronMesh);
-
-        // Hooded head & glowing evil eyes
-        const headGeo = new THREE.SphereGeometry(0.58, 10, 10);
-        const headMat = new THREE.MeshLambertMaterial({ color: 0x312e81 });
-        const headMesh = new THREE.Mesh(headGeo, headMat);
-        headMesh.position.y = 3.45;
-        hunterGroup.add(headMesh);
-
-        const eyeGeo = new THREE.SphereGeometry(0.11, 6, 6);
-        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-        [-0.2, 0.2].forEach((ex) => {
-            const eye = new THREE.Mesh(eyeGeo, eyeMat);
-            eye.position.set(ex, 3.5, 0.5);
-            hunterGroup.add(eye);
-        });
-
-        // Pivoting Bow / Crossbow Aim Group that tracks the dragon
-        const bowPivot = new THREE.Group();
-        bowPivot.position.set(0, 2.65, 0);
-        const bowArcGeo = new THREE.TorusGeometry(0.95, 0.1, 8, 16, Math.PI);
-        const bowMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
-        const bowArc = new THREE.Mesh(bowArcGeo, bowMat);
-        bowArc.rotation.y = Math.PI / 2;
-        bowPivot.add(bowArc);
-        hunterGroup.add(bowPivot);
-
-        hunterGroup.position.set(hunterX, groundY, worldZ);
-        this.scene.add(hunterGroup);
-
-        const hunterObj = {
-            group: hunterGroup,
-            bowPivot,
-            worldZ,
-            courseSec,
-            sideSign,
-            bankOffset,
-            hunterX,
-            groundY,
-            hasFired: false,
-            fireCooldown: 0.4 + Math.random() * 0.7
-        };
-        this.dragonHunters.push(hunterObj);
-        return hunterObj;
-    }
-
-    spawnDragonHunterPair(worldZ, baseCourseSec = null) {
-        if (!this.initialized || !areObstaclesEnabled()) return;
-        const rightCourseSec = typeof baseCourseSec === 'number' ? (baseCourseSec + 0.21) : null;
-        const rightZ = rightCourseSec !== null ? this.workoutSecToWorldZ(rightCourseSec) : (worldZ - 14.0);
-        this.spawnDragonHunter(worldZ, -1, baseCourseSec); // Left of the river
-        this.spawnDragonHunter(rightZ, 1, rightCourseSec); // Right of the river
-    }
-
-    /**
-     * Fires an arrow from an evil dragon hunter pointed directly in the direction of the dragon.
-     */
-    fireHunterArrowAtDragon(hunter) {
-        if (!this.initialized || !hunter || !this.dragonGroup) return null;
-        const startPos = new THREE.Vector3(
-            hunter.group.position.x,
-            hunter.group.position.y + 2.8,
-            hunter.group.position.z
-        );
-        const dragonPos = this.dragonGroup.position.clone();
-        // Lead slightly or aim directly at the dragon's center mass
-        const direction = new THREE.Vector3().subVectors(dragonPos, startPos);
-        if (direction.lengthSq() < 0.001) {
-            direction.set(0, 0, 1);
-        } else {
-            direction.normalize();
-        }
-
-        const arrowGroup = new THREE.Group();
-        arrowGroup.position.copy(startPos);
-
-        // Build arrow meshes aligned along local +Z so `arrowGroup.lookAt(...)` points the arrowhead directly along `direction`
-        const shaftLen = 3.4;
-        const shaftGeo = new THREE.CylinderGeometry(0.08, 0.08, shaftLen, 7);
-        shaftGeo.rotateX(Math.PI / 2);
-        const shaftMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
-        const shaftMesh = new THREE.Mesh(shaftGeo, shaftMat);
-        arrowGroup.add(shaftMesh);
-
-        const tipGeo = new THREE.ConeGeometry(0.26, 0.75, 8);
-        tipGeo.rotateX(Math.PI / 2);
-        const tipMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-        const tipMesh = new THREE.Mesh(tipGeo, tipMat);
-        tipMesh.position.z = shaftLen * 0.5 + 0.32;
-        arrowGroup.add(tipMesh);
-
-        const fletchGeo = new THREE.BoxGeometry(0.45, 0.12, 0.65);
-        const fletchMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
-        const fletchMesh = new THREE.Mesh(fletchGeo, fletchMat);
-        fletchMesh.position.z = -shaftLen * 0.5 + 0.3;
-        arrowGroup.add(fletchMesh);
-
-        const targetPoint = startPos.clone().add(direction.clone().multiplyScalar(25.0));
-        arrowGroup.lookAt(targetPoint);
-
-        this.scene.add(arrowGroup);
-
-        const arrowSpeed = 88.0;
-        const arrowObj = {
-            mesh: arrowGroup,
-            direction: direction.clone(),
-            speed: arrowSpeed,
-            vx: direction.x * arrowSpeed,
-            vy: direction.y * arrowSpeed,
-            vz: direction.z * arrowSpeed,
-            life: 3.5,
-            hitTriggered: false
-        };
-        this.hunterArrows.push(arrowObj);
-        return arrowObj;
-    }
-
-    handleArrowHitPenalty(arrow) {
-        if (!arrow || arrow.hitTriggered) return;
-        arrow.hitTriggered = true;
-        this.scene.remove(arrow.mesh);
-
-        // Deduct points when an arrow hits the dragon
-        const penaltyPts = 75;
-        state.totalScore = Math.max(0, state.totalScore - penaltyPts);
-        state.streakSeconds = 0;
-        state.comboMultiplier = 1.0;
-        state.arrowHitsCount = (state.arrowHitsCount || 0) + 1;
-
-        soundEngine.playObstacleHitPenalty();
-        spawnArrowHitPenaltyPopup(penaltyPts);
-
-        const arenaCard = document.getElementById('hudArenaCard');
-        if (arenaCard) {
-            arenaCard.classList.add('obstacle-hit-flash');
-            setTimeout(() => arenaCard.classList.remove('obstacle-hit-flash'), 420);
-        }
-
-        updateLiveHud();
-    }
-
-    /**
-     * Spawns a 3D Spiky Crystal/Meteor Obstacle in the dragon's flight path.
-     * User must press SPACEBAR at the right moment to blast it with dragon fire,
-     * or colliding with it decreases collected points!
-     */
-    spawnObstacle(worldZ, referenceY, courseSec = null) {
-        if (!this.initialized) return;
-        if (typeof courseSec === 'number') {
-            worldZ = this.workoutSecToWorldZ(courseSec);
-        }
-        const obsX = getSimulatedTurnOffsetX(worldZ);
-        const obsY = referenceY;
-
-        const obsGroup = new THREE.Group();
-
-        // Core dark-crimson crystal octahedron
-        const coreGeo = new THREE.OctahedronGeometry(2.6, 1);
-        const coreMat = new THREE.MeshPhongMaterial({
-            color: 0xe11d48,
-            emissive: 0x881337,
-            emissiveIntensity: 0.65,
-            flatShading: true,
-            shininess: 85
-        });
-        const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-        obsGroup.add(coreMesh);
-
-        // Warning Laser Ring around the obstacle
-        const warnRingGeo = new THREE.TorusGeometry(3.8, 0.18, 10, 28);
-        const warnRingMat = new THREE.MeshBasicMaterial({
-            color: 0xfbbf24,
-            transparent: true,
-            opacity: 0.85
-        });
-        const warnRing = new THREE.Mesh(warnRingGeo, warnRingMat);
-        obsGroup.add(warnRing);
-
-        obsGroup.position.set(obsX, obsY, worldZ);
-        this.scene.add(obsGroup);
-
-        const obsObj = {
-            group: obsGroup,
-            coreMesh,
-            warnRing,
-            warnRingMat,
-            worldZ,
-            courseSec,
-            obsX,
-            obsY,
-            destroyed: false,
-            hitTriggered: false
-        };
-        this.obstacles.push(obsObj);
-        return obsObj;
     }
 
     createCheckeredCanvasTexture(colorA, colorB, cols, rows) {
@@ -3190,7 +2933,7 @@ class DragonSky3DEngine {
         this.finishLine = this.createCourseLineArch('finish', finishCourseSec);
     }
 
-    seedInitialGatesAndObstacles(preserveVerticalCameraAndDragon = false) {
+    seedInitialGates(preserveVerticalCameraAndDragon = false) {
         if (!this.initialized) return;
         const prevFloorY = typeof this.lastDragonFloorY === 'number' ? this.lastDragonFloorY : 0;
         const preservedClearanceY = Math.max(GROUND_NEAR_TOUCH_ALTITUDE_Y, this.dragonCurrentY - prevFloorY);
@@ -3201,13 +2944,7 @@ class DragonSky3DEngine {
         this.gates.forEach(g => {
             this.scene.remove(g.group);
         });
-        this.obstacles.forEach(o => this.scene.remove(o.group));
-        this.dragonHunters.forEach(h => this.scene.remove(h.group));
-        this.hunterArrows.forEach(a => this.scene.remove(a.mesh));
         this.gates = [];
-        this.obstacles = [];
-        this.dragonHunters = [];
-        this.hunterArrows = [];
         this.flightZ = 0;
         this.baseElapsedSec = state.elapsedSec;
         this.lastSyncedElapsedSec = state.elapsedSec;
@@ -3219,7 +2956,6 @@ class DragonSky3DEngine {
         this.currentForwardSpeed = 0;
         this.nextGateWorkoutSec = state.elapsedSec;
         this.nextGateZ = this.workoutSecToWorldZ(this.nextGateWorkoutSec);
-        this.gateCounter = 0;
         this.lastClearedGateWorkoutSec = null;
         this.lastClearedGateAltitudeRatio = 0;
 
@@ -3319,7 +3055,7 @@ class DragonSky3DEngine {
     }
 
     /**
-     * Re-evaluates ground, river, vegetation, rock, hunter, cloud, and bird heights when the 3D elevation
+     * Re-evaluates ground, river, vegetation, rock, cloud, and bird heights when the 3D elevation
      * profile changes (on terrain profile re-roll).
      */
     syncSceneryHeightsForCourseChange() {
@@ -3356,16 +3092,6 @@ class DragonSky3DEngine {
             const groundY = this.getRenderedGroundHeightAt(localX, zPos);
             s.mesh.position.y = groundY - 0.18 * s.scaleY;
         });
-        this.dragonHunters.forEach((h) => {
-            if (typeof h.courseSec === 'number') {
-                h.worldZ = this.workoutSecToWorldZ(h.courseSec);
-                h.hunterX = getSimulatedTurnOffsetX(h.worldZ) + h.bankOffset;
-            }
-            const canyonFloorY = this.getCanyonFloorElevationAtZ(h.worldZ);
-            const groundY = Math.max(canyonFloorY + 0.2, this.getRenderedGroundHeightAt(h.bankOffset, h.worldZ));
-            h.groundY = groundY;
-            h.group.position.set(h.hunterX, groundY, h.worldZ);
-        });
         this.clouds.forEach((c) => {
             const zPos = c.mesh.position.z;
             c.mesh.position.y = this.getCanyonFloorElevationAtZ(zPos) + (c.heightAboveFloor || 42);
@@ -3376,7 +3102,7 @@ class DragonSky3DEngine {
     }
 
     /**
-     * Immediately reshapes the 3D canyon ground, river, trees, bushes, stones, clouds, birds, hunters,
+     * Immediately reshapes the 3D canyon ground, river, trees, bushes, stones, clouds, birds,
      * gates, avatar, ghost, and camera when the terrain gradient profile is changed or re-rolled.
      */
     refreshCanyonElevationProfile() {
@@ -3411,197 +3137,6 @@ class DragonSky3DEngine {
         this.updateGhost(0, true, false);
     }
 
-    /**
-     * Finds the next undestroyed obstacle ahead of the dragon along the flight course.
-     */
-    findNextObstacleAhead() {
-        if (!this.obstacles || this.obstacles.length === 0) return null;
-        let nearestUntargeted = null;
-        let minUntargetedDistZ = Infinity;
-        let nearestAny = null;
-        let minAnyDistZ = Infinity;
-
-        for (const obs of this.obstacles) {
-            if (obs.destroyed || obs.hitTriggered) continue;
-            const distZ = this.flightZ - obs.worldZ; // positive when obstacle is ahead of dragon
-            if (distZ >= -6.0) {
-                if (distZ < minAnyDistZ) {
-                    minAnyDistZ = distZ;
-                    nearestAny = obs;
-                }
-                if (!obs.targetedByFireball && distZ < minUntargetedDistZ) {
-                    minUntargetedDistZ = distZ;
-                    nearestUntargeted = obs;
-                }
-            }
-        }
-        return nearestUntargeted || nearestAny;
-    }
-
-    /**
-     * Checks whether firing is currently available:
-     * Firing is ONLY available a few seconds (<= 3.0s) before the next undestroyed obstacle is reached!
-     */
-    getFireWindowStatus() {
-        const FIRE_WINDOW_SECONDS = 3.0;
-        const FIREBALL_POINT_COST = 15;
-        if (!state.isRunning || !areObstaclesEnabled()) {
-            return { canFire: false, nextObs: null, secondsUntilReach: Infinity, pointCost: FIREBALL_POINT_COST };
-        }
-        const nextObs = this.findNextObstacleAhead();
-        if (!nextObs || nextObs.targetedByFireball) {
-            return { canFire: false, nextObs: null, secondsUntilReach: Infinity, pointCost: FIREBALL_POINT_COST };
-        }
-        const distZ = this.flightZ - nextObs.worldZ;
-        const currentForwardSpeed = Math.max(
-            MIN_ACTIVE_GATE_SPACING_Z,
-            this.currentForwardSpeed || this.gateSpacingZ || DEFAULT_GATE_SPACING_Z
-        );
-        const secondsUntilReach = distZ / currentForwardSpeed;
-        const canFire = distZ >= -2.5 && secondsUntilReach <= FIRE_WINDOW_SECONDS;
-        return {
-            canFire,
-            nextObs,
-            secondsUntilReach,
-            pointCost: FIREBALL_POINT_COST
-        };
-    }
-
-    /**
-     * Triggered when user presses SPACEBAR (or clicks Fire Breath button).
-     * Firing is ONLY available a few seconds before the next obstacle is reached,
-     * costs FIREBALL_POINT_COST points so shooting is not free, and launches a 3D fireball
-     * directed EXACTLY to the next obstacle!
-     */
-    triggerDragonFireBreath() {
-        if (!this.initialized) return false;
-
-        const fireStatus = this.getFireWindowStatus();
-        if (!fireStatus.canFire || !fireStatus.nextObs) {
-            return false;
-        }
-
-        const nextObs = fireStatus.nextObs;
-        const fireballCost = fireStatus.pointCost;
-
-        // Deduct fireball point cost so shooting is not free
-        state.totalScore = Math.max(0, state.totalScore - fireballCost);
-        spawnFireballCostPopup(fireballCost);
-        updateLiveHud();
-
-        soundEngine.playDragonFireBlast();
-
-        // Open the dragon's lower jaw briefly when breathing fire
-        if (this.dragonJawGroup) {
-            this.dragonJawGroup.rotation.x = 0.45;
-            setTimeout(() => {
-                if (this.dragonJawGroup) this.dragonJawGroup.rotation.x = 0;
-            }, 220);
-        }
-
-        const dragonPos = this.dragonGroup.position;
-        const fireballGroup = new THREE.Group();
-        fireballGroup.position.set(dragonPos.x, dragonPos.y + 0.9, dragonPos.z - 5.2);
-
-        const coreGeo = new THREE.SphereGeometry(1.05, 12, 12);
-        const coreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-        const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-        fireballGroup.add(coreMesh);
-
-        const flameAuraGeo = new THREE.ConeGeometry(1.45, 3.8, 10);
-        flameAuraGeo.rotateX(-Math.PI / 2);
-        const flameAuraMat = new THREE.MeshBasicMaterial({
-            color: 0xf97316,
-            transparent: true,
-            opacity: 0.78
-        });
-        const flameAura = new THREE.Mesh(flameAuraGeo, flameAuraMat);
-        flameAura.position.z = 1.2;
-        fireballGroup.add(flameAura);
-
-        this.scene.add(fireballGroup);
-
-        const fireballSpeed = 290.0;
-        const dir = new THREE.Vector3(0, 0, -1);
-
-        nextObs.targetedByFireball = true;
-        const targetPos = nextObs.group.position;
-        dir.subVectors(targetPos, fireballGroup.position);
-        const initialDist = dir.length();
-        if (initialDist > 0.001) {
-            dir.normalize();
-        } else {
-            dir.set(0, 0, -1);
-        }
-        fireballGroup.lookAt(targetPos);
-
-        // If the next obstacle is already at point-blank range, shatter it immediately
-        if (initialDist <= 10.0) {
-            this.shatterObstacle(nextObs);
-        }
-
-        this.fireballs.push({
-            mesh: fireballGroup,
-            targetObs: nextObs,
-            speed: fireballSpeed,
-            vx: dir.x * fireballSpeed,
-            vy: dir.y * fireballSpeed,
-            vz: dir.z * fireballSpeed,
-            life: 2.4
-        });
-
-        return true;
-    }
-
-    shatterObstacle(obs) {
-        obs.destroyed = true;
-        this.scene.remove(obs.group);
-
-        // Spawn 3D fiery crystal explosion shards
-        const shardGeo = new THREE.TetrahedronGeometry(0.75, 0);
-        const shardColors = [0xfde047, 0xf97316, 0xf43f5e, 0x38bdf8];
-        for (let i = 0; i < 18; i++) {
-            const mat = new THREE.MeshBasicMaterial({
-                color: shardColors[i % shardColors.length]
-            });
-            const shard = new THREE.Mesh(shardGeo, mat);
-            shard.position.copy(obs.group.position);
-            this.scene.add(shard);
-            this.explosionFragments.push({
-                mesh: shard,
-                vx: (Math.random() - 0.5) * 34,
-                vy: (Math.random() - 0.3) * 30,
-                vz: (Math.random() - 0.5) * 34,
-                life: 0.75
-            });
-        }
-
-        state.obstaclesDestroyedCount += 1;
-        soundEngine.playComboUp();
-        updateLiveHud();
-    }
-
-    handleObstacleCollisionPenalty(obs) {
-        obs.hitTriggered = true;
-        this.scene.remove(obs.group);
-
-        // Hitting an undestroyed obstacle decreases the collected points
-        const penaltyPts = 150;
-        state.totalScore = Math.max(0, state.totalScore - penaltyPts);
-        state.streakSeconds = 0;
-        state.comboMultiplier = 1.0;
-        state.obstacleHitsCount += 1;
-
-        soundEngine.playObstacleHitPenalty();
-        spawnObstaclePenaltyPopup(penaltyPts);
-
-        const arenaCard = document.getElementById('hudArenaCard');
-        arenaCard.classList.add('obstacle-hit-flash');
-        setTimeout(() => arenaCard.classList.remove('obstacle-hit-flash'), 480);
-
-        updateLiveHud();
-    }
-
     update(dt) {
         if (!this.initialized || !state.workout) return;
 
@@ -3613,7 +3148,7 @@ class DragonSky3DEngine {
 
         if (state.elapsedSec !== this.lastSyncedElapsedSec) {
             if (Math.abs(state.elapsedSec - this.lastSyncedElapsedSec) > 1) {
-                this.seedInitialGatesAndObstacles(true);
+                this.seedInitialGates(true);
             } else {
                 this.lastSyncedElapsedSec = state.elapsedSec;
                 this.subSec = 0;
@@ -4216,176 +3751,6 @@ class DragonSky3DEngine {
         }
 
         this.updateGatesCameraFade();
-
-        // Update Obstacles, Spacebar warning reticle & collision checks
-        let obstacleInStrikeZone = false;
-        const obstaclesActive = areObstaclesEnabled();
-        for (let i = this.obstacles.length - 1; i >= 0; i--) {
-            const obs = this.obstacles[i];
-            if (!obstaclesActive) {
-                this.scene.remove(obs.group);
-                this.obstacles.splice(i, 1);
-                continue;
-            }
-            if (obs.destroyed || obs.hitTriggered) {
-                this.obstacles.splice(i, 1);
-                continue;
-            }
-
-            if (isMovingForward) {
-                obs.coreMesh.rotation.x += dt * 2.8;
-                obs.coreMesh.rotation.y += dt * 3.4;
-                obs.warnRing.rotation.z -= dt * 4.2;
-            }
-
-            const distAhead = this.flightZ - obs.worldZ;
-            const secUntilObs = distAhead / Math.max(
-                MIN_ACTIVE_GATE_SPACING_Z,
-                forwardSpeed || this.gateSpacingZ || DEFAULT_GATE_SPACING_Z
-            );
-            if (distAhead >= 0 && secUntilObs <= 3.0) {
-                obstacleInStrikeZone = true;
-                obs.warnRingMat.color.setHex(0xef4444);
-            }
-
-            // Check if obstacle reached the dragon without being destroyed
-            if (isMovingForward && obs.worldZ >= this.flightZ - 2.2) {
-                if (obs.targetedByFireball) {
-                    this.shatterObstacle(obs);
-                } else {
-                    const verticalDist = Math.abs(this.dragonCurrentY - obs.obsY);
-                    const horizontalDist = Math.abs(dragonWorldX - obs.obsX);
-                    if (verticalDist <= 7.5 && horizontalDist <= 5.5) {
-                        this.handleObstacleCollisionPenalty(obs);
-                    } else {
-                        this.scene.remove(obs.group);
-                    }
-                }
-                this.obstacles.splice(i, 1);
-            }
-        }
-
-        // Update Evil Dragon Hunters standing left and right from the river & their fired arrows
-        for (let i = this.dragonHunters.length - 1; i >= 0; i--) {
-            const hunter = this.dragonHunters[i];
-            if (!obstaclesActive) {
-                this.scene.remove(hunter.group);
-                this.dragonHunters.splice(i, 1);
-                continue;
-            }
-            if (typeof hunter.courseSec === 'number') {
-                const syncedZ = this.workoutSecToWorldZ(hunter.courseSec);
-                if (Math.abs(syncedZ - hunter.worldZ) > 0.02) {
-                    hunter.worldZ = syncedZ;
-                    hunter.hunterX = getSimulatedTurnOffsetX(syncedZ) + hunter.bankOffset;
-                    const canyonFloorY = this.getCanyonFloorElevationAtZ(syncedZ);
-                    hunter.groundY = Math.max(canyonFloorY + 0.2, this.getRenderedGroundHeightAt(hunter.bankOffset, syncedZ));
-                    hunter.group.position.set(hunter.hunterX, hunter.groundY, syncedZ);
-                }
-            }
-            // Turn hunter to face the dragon
-            if (this.dragonGroup) {
-                hunter.group.lookAt(dragonWorldX, hunter.group.position.y + 1.6, this.flightZ);
-                if (hunter.bowPivot) {
-                    hunter.bowPivot.lookAt(this.dragonGroup.position);
-                }
-            }
-            const distAhead = this.flightZ - hunter.worldZ;
-            if (isMovingForward && !hunter.hasFired && distAhead > 12.0 && distAhead <= 115.0) {
-                hunter.fireCooldown -= dt;
-                if (hunter.fireCooldown <= 0) {
-                    hunter.hasFired = true;
-                    this.fireHunterArrowAtDragon(hunter);
-                }
-            }
-            if (hunter.worldZ > this.flightZ + 30) {
-                this.scene.remove(hunter.group);
-                this.dragonHunters.splice(i, 1);
-            }
-        }
-
-        for (let i = this.hunterArrows.length - 1; i >= 0; i--) {
-            const arrow = this.hunterArrows[i];
-            if (!obstaclesActive || arrow.hitTriggered) {
-                this.scene.remove(arrow.mesh);
-                this.hunterArrows.splice(i, 1);
-                continue;
-            }
-            if (isMovingForward) {
-                arrow.life -= dt;
-                arrow.mesh.position.x += arrow.vx * dt;
-                arrow.mesh.position.y += arrow.vy * dt;
-                arrow.mesh.position.z += arrow.vz * dt;
-
-                // Keep the arrow pointed directly in the direction of the dragon
-                if (this.dragonGroup && arrow.mesh.position.z <= this.flightZ + 1.5) {
-                    const toDragon = new THREE.Vector3().subVectors(this.dragonGroup.position, arrow.mesh.position);
-                    if (toDragon.lengthSq() > 0.001) {
-                        const lookTarget = arrow.mesh.position.clone().add(toDragon.normalize().multiplyScalar(10.0));
-                        arrow.mesh.lookAt(lookTarget);
-                    }
-                }
-
-                // Check collision between hunter arrow and dragon
-                const dx = arrow.mesh.position.x - dragonWorldX;
-                const dy = arrow.mesh.position.y - this.dragonCurrentY;
-                const dz = arrow.mesh.position.z - this.flightZ;
-                const distToDragon = Math.hypot(dx, dy, dz);
-                if (distToDragon <= 3.8) {
-                    this.handleArrowHitPenalty(arrow);
-                    this.hunterArrows.splice(i, 1);
-                    continue;
-                }
-            }
-            if (arrow.life <= 0 || arrow.mesh.position.z > this.flightZ + 22) {
-                this.scene.remove(arrow.mesh);
-                this.hunterArrows.splice(i, 1);
-            }
-        }
-
-        // Update active Fireballs directed exactly to the next obstacle & check projectile-obstacle hits
-        for (let i = this.fireballs.length - 1; i >= 0; i--) {
-            const fb = this.fireballs[i];
-            fb.life -= dt;
-
-            if (!fb.targetObs || fb.targetObs.destroyed || fb.targetObs.hitTriggered) {
-                fb.targetObs = this.findNextObstacleAhead();
-                if (fb.targetObs) {
-                    fb.targetObs.targetedByFireball = true;
-                }
-            }
-
-            if (fb.targetObs && !fb.targetObs.destroyed && !fb.targetObs.hitTriggered) {
-                const targetPos = fb.targetObs.group.position;
-                const toTarget = new THREE.Vector3().subVectors(targetPos, fb.mesh.position);
-                const distToTarget = toTarget.length();
-                const stepDist = fb.speed * dt;
-
-                if (distToTarget <= Math.max(4.5, stepDist * 1.25) || fb.mesh.position.z <= fb.targetObs.worldZ) {
-                    fb.mesh.position.copy(targetPos);
-                    this.shatterObstacle(fb.targetObs);
-                    fb.life = 0;
-                } else {
-                    toTarget.normalize();
-                    fb.vx = toTarget.x * fb.speed;
-                    fb.vy = toTarget.y * fb.speed;
-                    fb.vz = toTarget.z * fb.speed;
-                    fb.mesh.position.x += fb.vx * dt;
-                    fb.mesh.position.y += fb.vy * dt;
-                    fb.mesh.position.z += fb.vz * dt;
-                    fb.mesh.lookAt(targetPos);
-                }
-            } else {
-                fb.mesh.position.x += fb.vx * dt;
-                fb.mesh.position.y += fb.vy * dt;
-                fb.mesh.position.z += fb.vz * dt;
-            }
-
-            if (fb.life <= 0) {
-                this.scene.remove(fb.mesh);
-                this.fireballs.splice(i, 1);
-            }
-        }
 
         // Update Explosion Shards
         for (let i = this.explosionFragments.length - 1; i >= 0; i--) {

@@ -52,14 +52,6 @@ class ArcadeSoundEngine {
         }
         setTimeout(() => this.playTone(scale[noteCount - 1] * 2, 420, 'triangle', 0.07), noteCount * 75);
     }
-    playDragonFireBlast() {
-        this.playTone(320, 110, 'sawtooth', 0.08);
-        setTimeout(() => this.playTone(680, 130, 'triangle', 0.09), 50);
-    }
-    playObstacleHitPenalty() {
-        this.playTone(135, 220, 'sawtooth', 0.11);
-        setTimeout(() => this.playTone(98, 280, 'square', 0.10), 90);
-    }
     playNoiseBurst(durationMs, gainVal, lowpassHz) {
         if (!this.enabled) return;
         try {

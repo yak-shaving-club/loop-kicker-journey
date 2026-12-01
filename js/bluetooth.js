@@ -293,9 +293,8 @@ class BleEliteSteeringSensor {
 }
 
 class PhoneWebRtcSteeringSensor {
-    constructor(onSteeringAngleCallback, onFireCallback, onStatusCallback) {
+    constructor(onSteeringAngleCallback, onStatusCallback) {
         this.onSteeringAngle = onSteeringAngleCallback;
-        this.onFire = onFireCallback;
         this.onStatus = onStatusCallback;
         this.peer = null;
         this.conn = null;
@@ -395,8 +394,6 @@ class PhoneWebRtcSteeringSensor {
             this.zeroAngleOffsetDeg = 0.0;
             this.latestAngleDeg = 0.0;
             this.onSteeringAngle(0.0, 0.0);
-        } else if (msg.type === 'fire') {
-            if (this.onFire) this.onFire();
         }
     }
 

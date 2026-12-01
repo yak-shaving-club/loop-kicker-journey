@@ -39,11 +39,7 @@ function updateHeaderAndSetupVisibility() {
     const pairingOnly = current === 'pairing' && state.flightPairingOnly;
     document.getElementById('wizardStepNav').classList.toggle('hidden', pairingOnly);
     document.getElementById('pairingPageHeader').classList.toggle('hidden', pairingOnly);
-    document.getElementById('pairingGameplayConfig').classList.toggle('hidden', pairingOnly);
     document.getElementById('pairingStepFooter').classList.toggle('hidden', pairingOnly);
-    const pairingGroup = document.getElementById('blePairingButtonsGroup');
-    pairingGroup.classList.toggle('lg:col-span-7', !pairingOnly);
-    pairingGroup.classList.toggle('lg:col-span-12', pairingOnly);
     const returnBtn = document.getElementById('wizardReturnToGameBtn');
     if (returnBtn) {
         returnBtn.classList.toggle('hidden', !state.hasStartedSession && !pairingOnly);
@@ -193,11 +189,6 @@ const phoneSteeringSensor = new PhoneWebRtcSteeringSensor(
         const modalAngle = document.getElementById('phoneSteerModalAngle');
         if (modalAngle) {
             modalAngle.textContent = degStr;
-        }
-    },
-    () => {
-        if (dragon3D) {
-            dragon3D.triggerDragonFireBreath();
         }
     },
     (status, label) => {
@@ -402,39 +393,6 @@ function spawnRelaxSplash() {
         + '<div class="text-lg sm:text-2xl font-extrabold uppercase tracking-widest text-white mt-1">Stretch your back</div>';
     container.appendChild(el);
     setTimeout(() => el.remove(), 2200);
-}
-
-function spawnFireballCostPopup(costPts) {
-    const container = document.getElementById('floatingScoreContainer');
-    const el = document.createElement('div');
-    el.className = 'floating-score absolute font-black font-mono text-center select-none text-blue-300 text-lg sm:text-xl drop-shadow-[0_0_12px_rgba(37,99,235,0.9)]';
-    el.style.left = '46%';
-    el.style.top = '32%';
-    el.innerHTML = `-${costPts} PTS<div class="text-[10px] font-extrabold uppercase tracking-wider text-blue-300">FIREBALL SHOT COST</div>`;
-    container.appendChild(el);
-    setTimeout(() => el.remove(), 950);
-}
-
-function spawnObstaclePenaltyPopup(penaltyPts) {
-    const container = document.getElementById('floatingScoreContainer');
-    const el = document.createElement('div');
-    el.className = 'floating-score absolute font-black font-mono text-center select-none text-blue-400 text-2xl sm:text-3xl drop-shadow-[0_0_16px_rgba(96,165,250,0.95)]';
-    el.style.left = '42%';
-    el.style.top = '40%';
-    el.innerHTML = `-${penaltyPts} PTS<div class="text-xs font-extrabold uppercase tracking-wider text-blue-300">OBSTACLE IMPACT! PRESS SPACEBAR!</div>`;
-    container.appendChild(el);
-    setTimeout(() => el.remove(), 1250);
-}
-
-function spawnArrowHitPenaltyPopup(penaltyPts) {
-    const container = document.getElementById('floatingScoreContainer');
-    const el = document.createElement('div');
-    el.className = 'floating-score absolute font-black font-mono text-center select-none text-blue-400 text-2xl sm:text-3xl drop-shadow-[0_0_16px_rgba(96,165,250,0.95)]';
-    el.style.left = '43%';
-    el.style.top = '36%';
-    el.innerHTML = `-${penaltyPts} PTS<div class="text-xs font-extrabold uppercase tracking-wider text-blue-300">HUNTER ARROW HIT! STEER LEFT / RIGHT!</div>`;
-    container.appendChild(el);
-    setTimeout(() => el.remove(), 1200);
 }
 
 function spawnBirdStrikePopup(penaltyPts) {

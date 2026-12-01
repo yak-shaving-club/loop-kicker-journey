@@ -1,6 +1,6 @@
 # Loop Kicker Journey
 
-Loop Kicker Journey is a browser-based 3D cycling game for structured indoor cycling workouts. A workout profile sets power targets; power from a connected trainer is measured and its resistance is controlled according to the selected mode. At the same time, an avatar flies through an animated sky filled with donut gates. Optionally, you can shoot obstacles and steer manually.
+Loop Kicker Journey is a browser-based 3D cycling game for structured indoor cycling workouts. A workout profile sets power targets; power from a connected trainer is measured and its resistance is controlled according to the selected mode. At the same time, an avatar flies through an animated sky filled with donut gates. Optionally, you can steer manually.
 
 ![Dragon splashscreen](docs/screenshots/01-start.png)
 
@@ -17,7 +17,7 @@ No server or package installation is required. The page loads Three.js and Tailw
 2. Open `index.html` directly in Chrome or another browser that supports Web Bluetooth.
 3. Step through the setup screens and take off:
    - **Splashscreen:** Click **Start Setup** from the dragon hero screen.
-   - **1 · Pairing & Rules:** Pair Bluetooth devices (or ride without a trainer) and configure 3D obstacles.
+   - **1 · Pairing & Rules:** Pair Bluetooth devices (or ride without a trainer).
    - **2 · Training Selection:** Pick a built-in preset from the **Fun**, **Recovery**, **Endurance**, **Tempo**, **Intervals**, or **FTP Test** tab or upload a Zwift `.zwo` file, then set your FTP, choose **Flat** or **Hilly** terrain, and preview expected **Avg** watts / **IF** / **TSS**. With `server.js`, the top scores of the selected workout category are shown per terrain below the preview, and you can optionally pick one to race it as ghost (see [Ghost rides](#ghost-battle)).
    - **3 · Avatar Selection:** Choose your 3D avatar over a live sky preview, then click **Start Flight** to trigger a 3-second pre-flight countdown (`3–2–1–GO!`) with audio cues.
    - **4 · Flight & Summary:** Fly through the target-watt donut gates and finish to view the **Workout Summary** screen (`.fit` and `.png` export; with `server.js` also **Save** of your score & ghost ride under your name).
@@ -54,7 +54,7 @@ Workouts are grouped into one tab bar by training zone. Workouts of 30 minutes o
 
   The Tempo and Intervals workouts start with a compact 5-minute warm-up (4-minute ramp from 55 % to 85 % FTP plus two 10-second openers); Recovery and Endurance use an easy 5-minute ramp instead and each has its own canyon course. Their cards show the training goal and expected TSS.
 - **Fun** (under 30 minutes): arcade challenges like **KICKR Arcade Pyramid**, **Quick 3-Minute Accuracy Sprint**, **Dragon Canyon Rollercoaster**, and **Pro Criterium Corner Sprints**, plus the other short ramp and HIIT flights. Their cards only show name, duration, and description.
-- **FTP Ramp Tests:** **Standard MAP / FTP Ramp Test** (`+20 W/min` up to `580 W`) and **Lite / Finer-Step FTP Ramp Test (+10W)** (`+10 W/min` up to `560 W`) — progressive 1-minute fixed-watt ramps ridden to exhaustion, estimating FTP values past `400 W` regardless of your prior FTP setting. During an FTP test, the canyon flies straight, birds/obstacles are disabled, and an active FTP Test badge is shown in the HUD. Stopping pedaling (`0 W`) shows a 5-second auto-stop countdown inside the pause overlay before automatically finishing the flight, displaying your calculated FTP (`75%` of best 1-minute average power) prominently in the summary, and saving it to `localStorage` as your default FTP for future trainings.
+- **FTP Ramp Tests:** **Standard MAP / FTP Ramp Test** (`+20 W/min` up to `580 W`) and **Lite / Finer-Step FTP Ramp Test (+10W)** (`+10 W/min` up to `560 W`) — progressive 1-minute fixed-watt ramps ridden to exhaustion, estimating FTP values past `400 W` regardless of your prior FTP setting. During an FTP test, the canyon flies straight, birds are disabled, and an active FTP Test badge is shown in the HUD. Stopping pedaling (`0 W`) shows a 5-second auto-stop countdown inside the pause overlay before automatically finishing the flight, displaying your calculated FTP (`75%` of best 1-minute average power) prominently in the summary, and saving it to `localStorage` as your default FTP for future trainings.
 - **Custom Zwift workouts** in `.zwo` format
 
 Terrain defaults to **Flat** (level course, 0% trainer grade); **Hilly** adds rolling hills. In **Hilly** mode, the random 3D canyon terrain is generated once per workout so it stays the same whenever the same workout is ridden again, and the canyon floor, river, forest, and flight path physically climb and descend along the terrain elevation profile. Your watts only set the dragon's altitude; its forward speed is fixed and only changes with the terrain: it flies slower uphill and faster downhill, and the 3D distance between donut gates scales with that speed. Flight pauses whenever `0 W` are generated. Whenever the ring height changes, the first two rings of the new level are left out so there is extra distance to climb or descend. Every 3 minutes the rings pause for 5 seconds and a green **RELAX** splash appears so you can stretch your back; these ring-free seconds award no points but keep your streak alive. The **Bluetooth** button pauses the flight and opens device pairing; use **Return to Flight** to resume. **End Race** ends a workout early; you can return to setup from the summary. The avatar can only be changed in setup.
@@ -79,13 +79,12 @@ Transitions are smoothed so short target changes don't toggle the music. The mus
 | --- | --- |
 | `←` / `A` | Steer left |
 | `→` / `D` | Steer right |
-| `Space` | Breathe dragon fire to fend off obstacles |
 | `↑` / `↓` | Increase/decrease power by 10 W in simulation mode |
 | `Shift` + `↑` / `↓` | Increase/decrease power by 25 W in simulation mode |
 | Drag left / right | Steer left/right on the 3D view |
 | Drag up / down | Increase/decrease power on the 3D view (in simulation mode) |
 
-Steering is always available. Obstacles can be enabled or disabled with the corresponding option. Watch out for the red birds: every now and then a flock of 16, spread out along the flight path, flies towards you at the altitude of the rings, so steer around it or change your height. Colliding with a bird costs 200 points (bird strike).
+Steering is always available. Watch out for the red birds: every now and then a flock of 16, spread out along the flight path, flies towards you at the altitude of the rings, so steer around it or change your height. Colliding with a bird costs 200 points (bird strike).
 
 ## Avatars
 
@@ -109,7 +108,7 @@ Use the BLE buttons to pair supported devices:
 - Heart rate monitors
 - Cadence sensors
 - Elite Sterzo Smart or Elite Rizer (BLE steering)
-- Mobile phone handlebar steering via QR code (WebRTC peer-to-peer): Click **Phone Steer (QR)** on the desktop to display a QR code. Scanning it on your phone opens a minimalistic mobile steering controller page (`?phone-steer=<id>`) with sensor permission handling, live angle gauge, **Calibrate Center (0°)**, axis inversion, touch test slider, and a **Dragon Fire** button—without requiring `server.js` or typing IP addresses.
+- Mobile phone handlebar steering via QR code (WebRTC peer-to-peer): Click **Phone Steer (QR)** on the desktop to display a QR code. Scanning it on your phone opens a minimalistic mobile steering controller page (`?phone-steer=<id>`) with sensor permission handling, live angle gauge, **Calibrate Center (0°)**, axis inversion, and touch test slider—without requiring `server.js` or typing IP addresses.
 - Elite Aria Smart Fan
 
 Bluetooth devices must be powered on and within range. Start pairing from the corresponding control in the interface. Without a trainer, use simulation mode; power can be adjusted with the slider or arrow keys.
@@ -161,7 +160,7 @@ Without this flag, devices must be paired manually after every page load. Messag
   - [`bluetooth.js`](js/bluetooth.js) – Web Bluetooth trainer, heart rate, speed/cadence, and steering devices
   - [`particles.js`](js/particles.js) – Particle and overlay effects
   - [`game-state.js`](js/game-state.js) – Main game state and scoring logic
-  - [`dragon-sky-3d.js`](js/dragon-sky-3d.js) – Three.js world, gates, obstacles, and avatars (`DragonSky3DEngine`)
+  - [`dragon-sky-3d.js`](js/dragon-sky-3d.js) – Three.js world, gates, and avatars (`DragonSky3DEngine`)
   - [`scoring-timeline.js`](js/scoring-timeline.js) – Scoring helpers and timeline canvas
   - [`hud.js`](js/hud.js) – Live HUD and 1 Hz workout tick
   - [`ghost-rides.js`](js/ghost-rides.js) – Saving and racing ghost rides

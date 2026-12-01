@@ -801,9 +801,6 @@ function resetWorkoutSession() {
     state.inZoneSeconds = 0;
     state.gatesPassedCount = 0;
     state.birdsHitCount = 0;
-    state.obstaclesDestroyedCount = 0;
-    state.obstacleHitsCount = 0;
-    state.arrowHitsCount = 0;
     state.steerLeftPressed = false;
     state.steerRightPressed = false;
     state.mouseSteerInput = 0;
@@ -819,7 +816,7 @@ function resetWorkoutSession() {
     updateScreenshotButtonsUI(false);
 
     if (dragon3D) {
-        dragon3D.seedInitialGatesAndObstacles();
+        dragon3D.seedInitialGates();
     }
 
     syncActionButtonsUI();
@@ -931,7 +928,7 @@ function finishWorkoutAndShowSummary() {
             summaryHeaderBadgeEl.className = 'text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30';
         }
         if (summarySubtitleEl) {
-            summarySubtitleEl.textContent = 'Awesome flight! Here is your complete 3D gate accuracy, obstacle defense & power breakdown.';
+            summarySubtitleEl.textContent = 'Awesome flight! Here is your complete 3D gate accuracy & power breakdown.';
         }
         if (ftpCardEl) {
             ftpCardEl.classList.add('hidden');
@@ -942,7 +939,7 @@ function finishWorkoutAndShowSummary() {
     document.getElementById('summaryTerrainMode').textContent = GHOST_MODE_LABELS[state.resistanceMode] || state.resistanceMode;
     document.getElementById('summaryRankBadge').textContent = rank;
     document.getElementById('summaryTotalScore').textContent = formatSwissNumber(state.totalScore);
-    document.getElementById('summaryMaxStreak').textContent = `Streak ${formatSwissNumber(state.maxStreakSeconds)}s • ${state.gatesPassedCount} Gates • ${state.obstaclesDestroyedCount} Blasted`;
+    document.getElementById('summaryMaxStreak').textContent = `Streak ${formatSwissNumber(state.maxStreakSeconds)}s • ${state.gatesPassedCount} Gates`;
     const streakLevels = Object.entries(state.ringStreakLevelCounts)
         .sort(([levelA], [levelB]) => Number(levelA) - Number(levelB))
         .map(([level, count]) => `Level ${level} × ${formatSwissNumber(count)}`)

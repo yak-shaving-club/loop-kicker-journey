@@ -1,5 +1,5 @@
 // =========================================================================
-// 10. EVENT LISTENERS, SPACEBAR OBSTACLE DEFENSE & INITIALIZATION
+// 10. EVENT LISTENERS & INITIALIZATION
 // =========================================================================
 async function loadAppVersion() {
     const versionBadge = document.getElementById('appVersionBadge');
@@ -41,14 +41,6 @@ document.getElementById('ftpInput').addEventListener('change', (e) => {
 
 document.getElementById('ftpInput').addEventListener('input', (e) => {
     applyFtpWatts(e.target.value);
-});
-
-document.getElementById('obstaclesToggleCheck').addEventListener('change', (e) => {
-    state.renderObstacles = e.target.checked;
-    if (areObstaclesEnabled() && dragon3D) {
-        dragon3D.seedInitialGatesAndObstacles();
-    }
-    updateHeaderAndSetupVisibility();
 });
 
 function syncAvatarCardsUI() {
@@ -99,7 +91,7 @@ function isTextEntryTarget(target) {
     return target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
 }
 
-// Spacebar handler to destroy incoming 3D obstacles with Dragon Fire & Left/Right keyboard bindings to steer the dragon
+// Left/Right keyboard bindings to steer the dragon
 window.addEventListener('keydown', (e) => {
     if (isTextEntryTarget(e.target)) return;
     if (state.currentScreen === 'splash' && (e.code === 'Enter' || e.code === 'Space')) {
@@ -109,12 +101,7 @@ window.addEventListener('keydown', (e) => {
         return;
     }
     if (state.currentScreen !== 'game') return;
-    if (e.code === 'Space') {
-        e.preventDefault();
-        if (dragon3D) {
-            dragon3D.triggerDragonFireBreath();
-        }
-    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
         state.steerLeftPressed = true;
     } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
@@ -1013,7 +1000,7 @@ document.getElementById('timelineCanvas').addEventListener('click', (e) => {
         state.elapsedSec = Math.max(0, Math.min(state.workout.totalDuration - 1, targetSec));
         syncGradientAtSecond(state.elapsedSec);
         if (dragon3D) {
-            dragon3D.seedInitialGatesAndObstacles(true);
+            dragon3D.seedInitialGates(true);
         }
         updateLiveHud();
     }
