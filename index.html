@@ -1024,7 +1024,7 @@
                     Version loading...
                 </p>
                 <p class="mt-2 text-xs sm:text-sm text-gray-300 max-w-xl mx-auto leading-relaxed">
-                    Pair your smart trainer or sensors, load a structured workout or Zwift <code class="text-blue-300 font-mono">.zwo</code> file, pick your 3D flying avatar, and soar through high-altitude target-watt donut gates.
+                    Training is allowed to be fun.
                 </p>
 
                 <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -1328,32 +1328,18 @@
                 <div id="workoutGhostList" class="grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
             </div>
 
-            <!-- Interactive Preset Workout Cards Grid with Duration & Intensity Filters -->
+            <!-- Preset workouts grouped by training zone (Fun = under 30 minutes) -->
             <div class="mt-3.5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Workouts</span>
-                        <span id="presetCountBadge" class="px-2 py-0.5 rounded-full bg-gray-900 border border-gray-800 text-[10px] font-mono font-bold text-gray-400">0</span>
+                <div class="flex flex-col gap-1.5 mb-2.5">
+                    <div id="workoutCategoryTabs" class="flex flex-wrap items-center gap-1 bg-gray-900/90 border border-gray-800 rounded-xl p-1" role="tablist" aria-label="Workout category">
+                        <button type="button" role="tab" data-workout-category="fun" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">Fun <span data-category-count class="font-mono opacity-60"></span></button>
+                        <button type="button" role="tab" data-workout-category="recovery" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">Recovery <span data-category-count class="font-mono opacity-60"></span></button>
+                        <button type="button" role="tab" data-workout-category="endurance" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">Endurance <span data-category-count class="font-mono opacity-60"></span></button>
+                        <button type="button" role="tab" data-workout-category="tempo" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">Tempo <span data-category-count class="font-mono opacity-60"></span></button>
+                        <button type="button" role="tab" data-workout-category="intervals" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">Intervals <span data-category-count class="font-mono opacity-60"></span></button>
+                        <button type="button" role="tab" data-workout-category="ftp_test" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">FTP Test <span data-category-count class="font-mono opacity-60"></span></button>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <!-- Duration Filter Pills -->
-                        <div id="durationFilterGroup" class="flex flex-wrap items-center gap-1 bg-gray-900/90 border border-gray-800 rounded-xl p-1" role="group" aria-label="Filter by workout duration">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-1.5">Duration:</span>
-                            <button type="button" data-duration-filter="all" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer">All</button>
-                            <button type="button" data-duration-filter="5m" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="About 5 minutes">5m</button>
-                            <button type="button" data-duration-filter="15m" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="About 15 minutes">15m</button>
-                            <button type="button" data-duration-filter="30m" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="30-minute express workouts">30m</button>
-                        </div>
-                        <!-- Intensity Filter Pills -->
-                        <div id="intensityFilterGroup" class="flex flex-wrap items-center gap-1 bg-gray-900/90 border border-gray-800 rounded-xl p-1" role="group" aria-label="Filter by workout intensity">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-1.5">Intensity:</span>
-                            <button type="button" data-intensity-filter="all" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer">All</button>
-                            <button type="button" data-intensity-filter="moderate" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="Tempo &amp; Sweet Spot (Z3–SS)">Sweet Spot</button>
-                            <button type="button" data-intensity-filter="threshold" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="Lactate Threshold &amp; Over-Unders (Z4)">Threshold</button>
-                            <button type="button" data-intensity-filter="high" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="VO2max &amp; Anaerobic HIIT (Z5–Z6)">VO2max / HIIT</button>
-                            <button type="button" data-intensity-filter="ftp_test" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="Maximal Ramp Tests to determine FTP">FTP Test</button>
-                        </div>
-                    </div>
+                    <p id="workoutCategoryHint" class="text-[11px] text-gray-400 px-1"></p>
                 </div>
                 <div id="presetCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-60 overflow-y-auto pr-1"></div>
             </div>

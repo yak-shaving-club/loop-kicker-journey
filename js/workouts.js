@@ -2,6 +2,14 @@
 // 1. PRESET WORKOUTS & ZWIFT (.ZWO) XML PARSER
 // =========================================================================
 const WORKOUT_TRAINING_GOALS = {
+    express30_active_recovery: {
+        title: 'Active Recovery',
+        description: 'Spin easy to flush your legs and speed up recovery between hard sessions.'
+    },
+    endurance45_aerobic_base: {
+        title: 'Aerobic Base',
+        description: 'Build your aerobic engine and fat metabolism with steady, conversational-pace riding.'
+    },
     express30_tabata_micro_bursts: {
         title: 'VO2max & Sprint Punch',
         description: 'Maximize the stimulus for your cardiovascular system and anaerobic capacity in minimal time.'
@@ -26,11 +34,7 @@ const WORKOUT_TRAINING_GOALS = {
 
 function getWorkoutTrainingGoal(presetKey, workout) {
     if (!presetKey || !workout) return null;
-    if (WORKOUT_TRAINING_GOALS[presetKey]) return WORKOUT_TRAINING_GOALS[presetKey];
-    if (!workout.isFtpTest && workout.totalDuration > 0 && workout.totalDuration < 30 * 60) {
-        return { title: 'Fun', description: 'Enjoy the ride!' };
-    }
-    return null;
+    return WORKOUT_TRAINING_GOALS[presetKey] || null;
 }
 
 const PRESET_WORKOUTS = {
@@ -365,6 +369,37 @@ const PRESET_WORKOUTS = {
         <Cooldown Duration="30" PowerLow="0.75" PowerHigh="0.50"/>
     </workout>
 </workout_file>`,
+    express30_active_recovery: `<?xml version="1.0" encoding="UTF-8"?>
+<workout_file>
+    <author>Loop Kicker Journey 30-Minute Express</author>
+    <name>30m Active Recovery Spin</name>
+    <description>Active recovery: 30 minutes of easy spinning at 45–55% FTP with a relaxed, high cadence. Flushes the legs and supports recovery after hard days without adding training stress.</description>
+    <sportType>bike</sportType>
+    <workout>
+        <Warmup Duration="300" PowerLow="0.40" PowerHigh="0.50"/>
+        <SteadyState Duration="420" Power="0.52" Cadence="95"/>
+        <SteadyState Duration="180" Power="0.48" Cadence="100"/>
+        <SteadyState Duration="420" Power="0.55" Cadence="90"/>
+        <SteadyState Duration="180" Power="0.48" Cadence="100"/>
+        <Cooldown Duration="300" PowerLow="0.50" PowerHigh="0.40"/>
+    </workout>
+</workout_file>`,
+    endurance45_aerobic_base: `<?xml version="1.0" encoding="UTF-8"?>
+<workout_file>
+    <author>Loop Kicker Journey Endurance</author>
+    <name>45m Endurance Base Ride</name>
+    <description>Aerobic base: 35 minutes of relaxed rolling at 68–72% FTP with light cadence variations, framed by a 5-minute warm-up and cool-down. Easy enough to talk, ideal for building endurance between harder sessions.</description>
+    <sportType>bike</sportType>
+    <workout>
+        <Warmup Duration="300" PowerLow="0.45" PowerHigh="0.65"/>
+        <SteadyState Duration="600" Power="0.68" Cadence="90"/>
+        <SteadyState Duration="300" Power="0.72" Cadence="95"/>
+        <SteadyState Duration="600" Power="0.70" Cadence="85"/>
+        <SteadyState Duration="300" Power="0.72" Cadence="100"/>
+        <SteadyState Duration="300" Power="0.68" Cadence="90"/>
+        <Cooldown Duration="300" PowerLow="0.65" PowerHigh="0.45"/>
+    </workout>
+</workout_file>`,
     express30_tabata_micro_bursts: `<?xml version="1.0" encoding="UTF-8"?>
 <workout_file>
     <author>Loop Kicker Journey 30-Minute Express</author>
@@ -677,6 +712,31 @@ function resolveWatts(powerVal, ftp) {
         return Math.max(25, Math.round(powerVal * ftp));
     }
     return Math.max(25, Math.round(powerVal));
+}
+
+// Workouts shorter than this are "Fun"; longer ones are classified by their training zone
+const TRAINING_WORKOUT_MIN_SEC = 30 * 60;
+// Efforts shorter than this (e.g. 10s warm-up openers) do not define a workout's zone
+const CATEGORY_PEAK_MIN_SEGMENT_SEC = 15;
+// Upper bound (fraction of FTP) of each zone's sustained peak target power
+const CATEGORY_PEAK_LIMITS = [
+    { key: 'recovery', maxPeak: 0.60 },
+    { key: 'endurance', maxPeak: 0.80 },
+    { key: 'tempo', maxPeak: 1.05 }
+];
+
+function classifyWorkoutCategory(workout, ftp) {
+    if (!workout) return 'fun';
+    if (workout.isFtpTest) return 'ftp_test';
+    if ((workout.totalDuration || 0) < TRAINING_WORKOUT_MIN_SEC) return 'fun';
+    const safeFtp = Math.max(50, Number(ftp) || 200);
+    // Relative powers are compared unrounded so the zone does not depend on the FTP value
+    const toFtpFrac = (p) => (p <= 3.5 ? p : p / safeFtp);
+    const peak = workout.segments
+        .filter((seg) => seg.duration >= CATEGORY_PEAK_MIN_SEGMENT_SEC)
+        .reduce((max, seg) => Math.max(max, toFtpFrac(seg.startPower), toFtpFrac(seg.endPower)), 0);
+    const zone = CATEGORY_PEAK_LIMITS.find(({ maxPeak }) => peak < maxPeak + 1e-9);
+    return zone ? zone.key : 'intervals';
 }
 
 function getBaseTargetWattsAtSecond(workout, sec, ftp) {

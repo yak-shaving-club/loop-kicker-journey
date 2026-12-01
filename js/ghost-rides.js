@@ -337,12 +337,9 @@ function getGhostWorkout(ride) {
 }
 
 function matchesGhostWorkoutFilters(ride) {
-    if (state.durationFilter === 'all' && state.intensityFilter === 'all') return true;
     const workout = getGhostWorkout(ride);
     if (!workout) return false;
-    const category = categorizeWorkout(workout, state.ftp);
-    return (state.durationFilter === 'all' || category.durationKey === state.durationFilter)
-        && (state.intensityFilter === 'all' || category.intensityKey === state.intensityFilter);
+    return categorizeWorkout(workout, state.ftp).key === state.workoutCategory;
 }
 
 // Best GHOST_LEADERBOARD_SIZE matching rides per terrain mode
@@ -440,14 +437,12 @@ async function renderWorkoutGhostRides(forceReload = false) {
     const listEl = document.getElementById('workoutGhostList');
     listEl.replaceChildren();
     const groups = buildWorkoutGhostLeaderboards(rides);
-    const unclassifiedCount = state.durationFilter === 'all' && state.intensityFilter === 'all'
-        ? 0
-        : rides.filter((ride) => Number.isFinite(ride.finalScore) && !getGhostWorkout(ride)).length;
+    const unclassifiedCount = rides.filter((ride) => Number.isFinite(ride.finalScore) && !getGhostWorkout(ride)).length;
     const unavailableNotice = unclassifiedCount ? `${unclassifiedCount} score(s) excluded: workout data unavailable` : '';
     if (groups.length === 0) {
         const emptyEl = document.createElement('p');
         emptyEl.className = 'col-span-full text-xs text-gray-400';
-        emptyEl.textContent = 'No saved rides match these workout filters yet.';
+        emptyEl.textContent = 'No saved rides in this workout category yet.';
         listEl.appendChild(emptyEl);
         setWorkoutGhostStatus(unavailableNotice, Boolean(unavailableNotice));
         return;

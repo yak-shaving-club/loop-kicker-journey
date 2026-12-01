@@ -271,63 +271,19 @@ function updateFtpTestHudUI() {
     if (estEl) estEl.textContent = state.samples.length > 0 ? formatSwissNumber(calculatedFtp) : '--';
 }
 
-const DURATION_CATEGORIES = {
-    '5m': { label: '5m Quick', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
-    '15m': { label: '15m Session', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
-    '30m': { label: '30m Express', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
-    ftp_test: { label: 'Ramp to Exhaustion', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' }
+const WORKOUT_CATEGORIES = {
+    recovery: { label: 'Recovery', zone: '45–55% FTP', hint: 'Easy spinning to flush the legs' },
+    endurance: { label: 'Endurance', zone: '65–72% FTP', hint: 'Relaxed rolling for your aerobic base' },
+    tempo: { label: 'Tempo', zone: '85–95% FTP', hint: 'Sweet Spot, Over-Unders & climbing strength' },
+    intervals: { label: 'Intervals', zone: '>105% FTP', hint: 'Short, hard efforts like 30/30s or Tabata' },
+    fun: { label: 'Fun', zone: '<30 min', hint: 'Short arcade flights just for fun' },
+    ftp_test: { label: 'FTP Test', zone: 'Ramp to exhaustion', hint: 'Maximal ramp test to determine your FTP' }
 };
-// Efforts shorter than this (e.g. warm-up openers) do not raise a workout's intensity category
-const INTENSITY_PEAK_MIN_SEGMENT_SEC = 15;
-
-const INTENSITY_CATEGORIES = {
-    moderate: { label: 'Sweet Spot / Tempo', shortLabel: 'Sweet Spot', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
-    threshold: { label: 'Threshold (Z4)', shortLabel: 'Threshold', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
-    high: { label: 'VO2max / HIIT', shortLabel: 'VO2max / HIIT', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
-    ftp_test: { label: 'FTP Ramp Test', shortLabel: 'FTP Test', badgeClass: 'bg-blue-500/20 text-blue-300 border-blue-400/50' }
-};
+const WORKOUT_CATEGORY_BADGE_CLASS = 'bg-blue-500/15 text-blue-300 border-blue-500/35';
 
 function categorizeWorkout(workout, ftpInputVal = state.ftp) {
-    if (!workout) {
-        return {
-            durationKey: '5m',
-            durationMeta: DURATION_CATEGORIES['5m'],
-            intensityKey: 'moderate',
-            intensityMeta: INTENSITY_CATEGORIES.moderate,
-            intensityFactor: 0
-        };
-    }
-    const totalSec = workout.totalDuration || 0;
-    // Nearest of the 5m / 15m / 30m categories; FTP tests run to exhaustion and have none
-    let durationKey = '30m';
-    if (workout.isFtpTest) durationKey = 'ftp_test';
-    else if (totalSec < 600) durationKey = '5m';
-    else if (totalSec < 1350) durationKey = '15m';
-
-    const { intensityFactor, ftp } = computeExpectedWorkoutMetrics(workout, ftpInputVal);
-    const sustainedPeakWatts = workout.segments
-        .filter((seg) => seg.duration >= INTENSITY_PEAK_MIN_SEGMENT_SEC)
-        .reduce((peak, seg) => Math.max(peak, resolveWatts(seg.startPower, ftp), resolveWatts(seg.endPower, ftp)), 0);
-    const peakFrac = sustainedPeakWatts / Math.max(50, ftp);
-
-    let intensityKey = 'moderate';
-    if (workout.isFtpTest) {
-        intensityKey = 'ftp_test';
-    } else if (peakFrac >= 1.12 || intensityFactor >= 0.96) {
-        intensityKey = 'high';
-    } else if (intensityFactor >= 0.87 || peakFrac >= 0.98) {
-        intensityKey = 'threshold';
-    } else {
-        intensityKey = 'moderate';
-    }
-
-    return {
-        durationKey,
-        durationMeta: DURATION_CATEGORIES[durationKey],
-        intensityKey,
-        intensityMeta: INTENSITY_CATEGORIES[intensityKey],
-        intensityFactor
-    };
+    const key = classifyWorkoutCategory(workout, ftpInputVal);
+    return { key, meta: WORKOUT_CATEGORIES[key] };
 }
 
 function computeExpectedWorkoutMetrics(workout = state.workout, ftpInputVal = state.ftp) {
@@ -393,14 +349,10 @@ function updateExpectedWorkoutMetricsUI() {
     if (tagsContainer && state.workout) {
         const cat = categorizeWorkout(state.workout, state.ftp);
         tagsContainer.innerHTML = '';
-        const durBadge = document.createElement('span');
-        durBadge.className = `px-2.5 py-1 rounded-xl border font-bold ${cat.durationMeta.badgeClass}`;
-        durBadge.textContent = cat.durationMeta.label;
-        const intBadge = document.createElement('span');
-        intBadge.className = `px-2.5 py-1 rounded-xl border font-bold ${cat.intensityMeta.badgeClass}`;
-        intBadge.textContent = cat.intensityMeta.label;
-        tagsContainer.appendChild(durBadge);
-        tagsContainer.appendChild(intBadge);
+        const catBadge = document.createElement('span');
+        catBadge.className = `px-2.5 py-1 rounded-xl border font-bold ${WORKOUT_CATEGORY_BADGE_CLASS}`;
+        catBadge.textContent = `${cat.meta.label} · ${cat.meta.zone}`;
+        tagsContainer.appendChild(catBadge);
     }
 }
 
@@ -1037,78 +989,52 @@ function getParsedPresets() {
     return parsedPresetsCache;
 }
 
-function syncWorkoutFilterButtonsUI() {
-    document.querySelectorAll('[data-duration-filter]').forEach((btn) => {
-        const active = btn.getAttribute('data-duration-filter') === state.durationFilter;
+function syncWorkoutCategoryTabsUI(presets) {
+    document.querySelectorAll('[data-workout-category]').forEach((btn) => {
+        const key = btn.getAttribute('data-workout-category');
+        const active = key === state.workoutCategory;
+        const meta = WORKOUT_CATEGORIES[key];
+        btn.setAttribute('aria-selected', String(active));
+        btn.title = meta ? `${meta.zone} – ${meta.hint}` : '';
         btn.className = active
-            ? 'px-2 py-0.5 rounded-lg text-[11px] font-black bg-blue-500/20 text-blue-300 border border-blue-400/50 cursor-pointer transition'
-            : 'px-2 py-0.5 rounded-lg text-[11px] font-semibold text-gray-400 hover:text-gray-200 hover:bg-gray-800 border border-transparent cursor-pointer transition';
+            ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-blue-500/20 text-blue-300 border border-blue-400/50 cursor-pointer transition'
+            : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-gray-400 hover:text-gray-200 hover:bg-gray-800 border border-transparent cursor-pointer transition';
+        const countEl = btn.querySelector('[data-category-count]');
+        if (countEl) countEl.textContent = presets.filter((p) => p.categoryKey === key).length;
     });
-    document.querySelectorAll('[data-intensity-filter]').forEach((btn) => {
-        const filterVal = btn.getAttribute('data-intensity-filter');
-        const active = filterVal === state.intensityFilter;
-        const activeStyle = filterVal === 'ftp_test'
-            ? 'px-2 py-0.5 rounded-lg text-[11px] font-black bg-blue-500/25 text-blue-200 border border-blue-400/60 cursor-pointer transition'
-            : 'px-2 py-0.5 rounded-lg text-[11px] font-black bg-blue-500/20 text-blue-300 border border-blue-400/50 cursor-pointer transition';
-        btn.className = active
-            ? activeStyle
-            : 'px-2 py-0.5 rounded-lg text-[11px] font-semibold text-gray-400 hover:text-gray-200 hover:bg-gray-800 border border-transparent cursor-pointer transition';
-    });
+    const hintEl = document.getElementById('workoutCategoryHint');
+    const meta = WORKOUT_CATEGORIES[state.workoutCategory];
+    if (hintEl && meta) hintEl.textContent = `${meta.zone} · ${meta.hint}`;
 }
 
 function renderPresetWorkoutCards() {
     const grid = document.getElementById('presetCardsGrid');
     if (!grid) return;
-    syncWorkoutFilterButtonsUI();
-    const presets = getParsedPresets();
-    const filtered = presets.filter(({ workout }) => {
-        const cat = categorizeWorkout(workout, state.ftp);
-        const matchesDuration = state.durationFilter === 'all' || cat.durationKey === state.durationFilter;
-        const matchesIntensity = state.intensityFilter === 'all' || cat.intensityKey === state.intensityFilter;
-        return matchesDuration && matchesIntensity;
-    });
-
-    const countBadge = document.getElementById('presetCountBadge');
-    if (countBadge) {
-        countBadge.textContent = filtered.length === presets.length
-            ? `${presets.length}`
-            : `${filtered.length} / ${presets.length}`;
-    }
+    const presets = getParsedPresets().map((preset) => ({
+        ...preset,
+        categoryKey: categorizeWorkout(preset.workout, state.ftp).key
+    }));
+    syncWorkoutCategoryTabsUI(presets);
+    const filtered = presets
+        .filter(({ categoryKey }) => categoryKey === state.workoutCategory)
+        .sort((a, b) => a.workout.totalDuration - b.workout.totalDuration);
 
     grid.innerHTML = '';
     if (filtered.length === 0) {
         const emptyDiv = document.createElement('div');
-        emptyDiv.className = 'col-span-full rounded-2xl border border-gray-800 bg-gray-900/60 p-5 text-center text-xs text-gray-400 flex flex-col items-center gap-2';
-        const msgSpan = document.createElement('span');
-        msgSpan.textContent = 'No built-in workouts match the selected duration and intensity filters.';
-        const resetBtn = document.createElement('button');
-        resetBtn.type = 'button';
-        resetBtn.className = 'px-3 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-blue-300 font-bold border border-gray-700 cursor-pointer transition';
-        resetBtn.textContent = 'Show All Workouts';
-        resetBtn.addEventListener('click', () => {
-            state.durationFilter = 'all';
-            state.intensityFilter = 'all';
-            renderPresetWorkoutCards();
-            renderWorkoutGhostRides();
-        });
-        emptyDiv.appendChild(msgSpan);
-        emptyDiv.appendChild(resetBtn);
+        emptyDiv.className = 'col-span-full rounded-2xl border border-gray-800 bg-gray-900/60 p-5 text-center text-xs text-gray-400';
+        emptyDiv.textContent = 'No built-in workouts in this category yet — upload your own Zwift .zwo file.';
         grid.appendChild(emptyDiv);
         return;
     }
 
-    filtered.forEach(({ key, workout }) => {
-        const { expectedAvgWatts, expectedTss, intensityFactor } = computeExpectedWorkoutMetrics(workout, state.ftp);
-        const cat = categorizeWorkout(workout, state.ftp);
+    filtered.forEach(({ key, workout, categoryKey }) => {
         const isSelected = state.selectedPresetKey === key;
-        const selectedBorder = workout.isFtpTest
-            ? 'bg-blue-500/15 border-blue-400/70 shadow-md shadow-blue-500/15'
-            : 'bg-blue-500/15 border-blue-400/60 shadow-md shadow-blue-500/10';
         const card = document.createElement('button');
         card.type = 'button';
         card.setAttribute('data-preset-card', key);
         card.className = isSelected
-            ? `text-left rounded-2xl p-3 border transition cursor-pointer ${selectedBorder} flex flex-col justify-between gap-1.5`
+            ? 'text-left rounded-2xl p-3 border transition cursor-pointer bg-blue-500/15 border-blue-400/60 shadow-md shadow-blue-500/10 flex flex-col justify-between gap-1.5'
             : 'text-left rounded-2xl p-3 border transition cursor-pointer bg-gray-900/80 hover:bg-gray-800/90 border-gray-800 hover:border-gray-700 flex flex-col justify-between gap-1.5';
 
         const topRow = document.createElement('div');
@@ -1118,47 +1044,35 @@ function renderPresetWorkoutCards() {
             ? 'text-xs font-black text-white leading-snug'
             : 'text-xs font-bold text-gray-100 leading-snug';
         titleSpan.textContent = workout.name;
+        const metaDiv = document.createElement('div');
+        metaDiv.className = 'flex items-center gap-1 shrink-0';
+        if (hasGhostRideForWorkout(key, workout)) metaDiv.appendChild(createGhostAvailableIcon());
         const durSpan = document.createElement('span');
-        durSpan.className = 'px-1.5 py-0.5 rounded bg-gray-950 border border-gray-800 text-[10px] font-mono font-bold text-blue-300 shrink-0 whitespace-nowrap';
-        durSpan.textContent = formatDuration(workout.totalDuration);
-        topRow.appendChild(titleSpan);
-        if (hasGhostRideForWorkout(key, workout)) {
-            const metaDiv = document.createElement('div');
-            metaDiv.className = 'flex items-center gap-1 shrink-0';
-            metaDiv.appendChild(createGhostAvailableIcon());
-            metaDiv.appendChild(durSpan);
-            topRow.appendChild(metaDiv);
-        } else {
-            topRow.appendChild(durSpan);
-        }
-
-        const goal = getWorkoutTrainingGoal(key, workout);
-        const descP = document.createElement('p');
-        descP.className = goal ? 'text-[11px] text-gray-200 leading-snug' : 'text-[11px] text-gray-400 line-clamp-2 leading-snug';
-        descP.textContent = goal ? goal.description : (workout.description || '');
-
-        const footerDiv = document.createElement('div');
-        footerDiv.className = 'flex items-center justify-between gap-1.5 text-[10px] font-mono text-gray-300 pt-1 border-t border-gray-800/80';
-        const metricsSpan = document.createElement('span');
-        metricsSpan.className = 'truncate';
-        metricsSpan.textContent = workout.isFtpTest
-            ? `Ramp to Exhaustion • Est ≤${formatDuration(workout.totalDuration)}`
-            : `Avg ${Math.round(expectedAvgWatts)}W • IF ${intensityFactor.toFixed(2)} • TSS ${expectedTss.toFixed(0)}`;
-        const catBadge = document.createElement('span');
-        catBadge.className = `px-1.5 py-0.5 rounded border text-[9px] font-sans font-bold shrink-0 ${cat.intensityMeta.badgeClass}`;
-        catBadge.textContent = cat.intensityMeta.shortLabel;
-        footerDiv.appendChild(metricsSpan);
-        footerDiv.appendChild(catBadge);
-
+        durSpan.className = 'px-1.5 py-0.5 rounded bg-gray-950 border border-gray-800 text-[10px] font-mono font-bold text-blue-300 whitespace-nowrap';
+        durSpan.textContent = workout.isFtpTest ? `≤${formatDuration(workout.totalDuration)}` : formatDuration(workout.totalDuration);
+        metaDiv.appendChild(durSpan);
+        topRow.append(titleSpan, metaDiv);
         card.appendChild(topRow);
+
+        const goal = categoryKey === 'fun' || categoryKey === 'ftp_test' ? null : getWorkoutTrainingGoal(key, workout);
         if (goal) {
             const goalTitle = document.createElement('div');
             goalTitle.className = 'text-[11px] font-black text-blue-300 leading-snug';
-            goalTitle.textContent = `Training Goal: ${goal.title}`;
+            goalTitle.textContent = goal.title;
             card.appendChild(goalTitle);
         }
+        const descP = document.createElement('p');
+        descP.className = 'text-[11px] text-gray-400 line-clamp-2 leading-snug';
+        descP.textContent = goal ? goal.description : (workout.description || '');
         card.appendChild(descP);
-        card.appendChild(footerDiv);
+
+        if (categoryKey !== 'fun' && !workout.isFtpTest) {
+            const { expectedTss } = computeExpectedWorkoutMetrics(workout, state.ftp);
+            const tssDiv = document.createElement('div');
+            tssDiv.className = 'text-[10px] font-mono text-gray-300 pt-1 border-t border-gray-800/80';
+            tssDiv.textContent = `TSS ${expectedTss.toFixed(0)}`;
+            card.appendChild(tssDiv);
+        }
 
         card.addEventListener('click', () => {
             loadWorkoutFromXml(PRESET_WORKOUTS[key], key);

@@ -12,8 +12,7 @@ const DONUT_GATE_TOLERANCE_WATTS = 30;
 const state = {
     currentScreen: 'splash',
     selectedPresetKey: 'kickr_arcade',
-    durationFilter: 'all',
-    intensityFilter: 'all',
+    workoutCategory: 'fun',
     avatarType: 'aero_wyvern',
     ftp: 200,
     donutVisualSizeBoost: 1.0,

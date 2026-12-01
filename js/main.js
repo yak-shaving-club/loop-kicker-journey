@@ -612,17 +612,9 @@ function handleMusicToggle() {
     if (el) el.addEventListener('click', handleMusicToggle);
 });
 
-document.querySelectorAll('[data-duration-filter]').forEach((btn) => {
+document.querySelectorAll('[data-workout-category]').forEach((btn) => {
     btn.addEventListener('click', () => {
-        state.durationFilter = btn.getAttribute('data-duration-filter') || 'all';
-        renderPresetWorkoutCards();
-        renderWorkoutGhostRides();
-    });
-});
-
-document.querySelectorAll('[data-intensity-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-        state.intensityFilter = btn.getAttribute('data-intensity-filter') || 'all';
+        state.workoutCategory = btn.getAttribute('data-workout-category') || 'fun';
         renderPresetWorkoutCards();
         renderWorkoutGhostRides();
     });
