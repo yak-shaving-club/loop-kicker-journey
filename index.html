@@ -1392,11 +1392,11 @@
         <div class="max-w-5xl w-full mx-auto bg-gray-950/85 backdrop-blur-xl border border-gray-800/90 rounded-3xl p-4 sm:p-5 shadow-2xl pointer-events-auto">
             <select id="avatarSelect" class="hidden">
                 <option value="aero_wyvern">Aero Wyvern (Realistic Flight)</option>
+                <option value="paramotor">Paramotor (Phi Maestro Light 3)</option>
                 <option value="fuchur">Fuchur (Unendliche Geschichte)</option>
                 <option value="et_bike">Boy with Bicycle &amp; E.T.</option>
                 <option value="delorean">DeLorean (Back to the Future)</option>
                 <option value="mars_ufo">UFO (Mars Attacks!)</option>
-                <option value="paramotor">Paramotor (Phi Maestro Light 3)</option>
             </select>
 
             <div id="avatarCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -1406,42 +1406,7 @@
                     <div>
                         <div class="text-xs font-black text-white leading-tight">Aero Wyvern</div>
                         <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Realistic Winged Dragon</div>
-                    </div>
-                </button>
-
-                <button type="button" data-avatar-card="fuchur"
-                        class="text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between gap-1">
-                    <span class="text-lg">✨</span>
-                    <div>
-                        <div class="text-xs font-black text-white leading-tight">Fuchur</div>
-                        <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Pearly Luckdragon</div>
-                    </div>
-                </button>
-
-                <button type="button" data-avatar-card="et_bike"
-                        class="text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between gap-1">
-                    <span class="text-lg">🚲</span>
-                    <div>
-                        <div class="text-xs font-black text-white leading-tight">BMX &amp; E.T.</div>
-                        <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Sky Basket Bicycle</div>
-                    </div>
-                </button>
-
-                <button type="button" data-avatar-card="delorean"
-                        class="text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between gap-1">
-                    <span class="text-lg">⚡</span>
-                    <div>
-                        <div class="text-xs font-black text-white leading-tight">DeLorean</div>
-                        <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Hover Time Machine</div>
-                    </div>
-                </button>
-
-                <button type="button" data-avatar-card="mars_ufo"
-                        class="text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between gap-1">
-                    <span class="text-lg">🛸</span>
-                    <div>
-                        <div class="text-xs font-black text-white leading-tight">Mars UFO</div>
-                        <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Martian Flying Saucer</div>
+                        <div class="text-[11px] text-blue-300 leading-snug mt-1">Balanced, familiar steering</div>
                     </div>
                 </button>
 
@@ -1451,8 +1416,50 @@
                     <div>
                         <div class="text-xs font-black text-white leading-tight">Paramotor</div>
                         <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Phi Maestro Light 3</div>
+                        <div class="text-[11px] text-blue-300 leading-snug mt-1">Agile: reacts and turns faster than the dragon</div>
                     </div>
                 </button>
+
+                <button type="button" data-avatar-card="fuchur"
+                        class="text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between gap-1">
+                    <span class="text-lg">✨</span>
+                    <div>
+                        <div class="text-xs font-black text-white leading-tight">Fuchur</div>
+                        <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Pearly Luckdragon</div>
+                        <div class="text-[11px] text-blue-300 leading-snug mt-1">Gentle turns and a longer coast</div>
+                    </div>
+                </button>
+
+                <button type="button" data-avatar-card="et_bike"
+                        class="text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between gap-1">
+                    <span class="text-lg">🚲</span>
+                    <div>
+                        <div class="text-xs font-black text-white leading-tight">BMX &amp; E.T.</div>
+                        <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Sky Basket Bicycle</div>
+                        <div class="text-[11px] text-blue-300 leading-snug mt-1">Quick response with little coast</div>
+                    </div>
+                </button>
+
+                <button type="button" data-avatar-card="delorean"
+                        class="text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between gap-1">
+                    <span class="text-lg">⚡</span>
+                    <div>
+                        <div class="text-xs font-black text-white leading-tight">DeLorean</div>
+                        <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Hover Time Machine</div>
+                        <div class="text-[11px] text-blue-300 leading-snug mt-1">Weighty, slower turns with more coast</div>
+                    </div>
+                </button>
+
+                <button type="button" data-avatar-card="mars_ufo"
+                        class="text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between gap-1">
+                    <span class="text-lg">🛸</span>
+                    <div>
+                        <div class="text-xs font-black text-white leading-tight">Mars UFO</div>
+                        <div class="text-[11px] text-gray-400 leading-snug mt-0.5">Martian Flying Saucer</div>
+                        <div class="text-[11px] text-blue-300 leading-snug mt-1">Snappy turns with minimal coast</div>
+                    </div>
+                </button>
+
             </div>
 
             <div class="mt-4 pt-3.5 border-t border-gray-800 flex flex-wrap items-center justify-between gap-3">

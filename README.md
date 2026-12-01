@@ -87,14 +87,14 @@ Steering is always available. Obstacles can be enabled or disabled with the corr
 
 Available avatars:
 
-- Aero Wyvern
-- Fuchur
-- Boy with Bicycle & E.T.
-- DeLorean
-- UFO
-- Paramotor (pilot with a caged propeller under a white/lilac Phi Maestro Light 3 paraglider)
+- Aero Wyvern — balanced, familiar steering.
+- Paramotor (pilot under a Phi Maestro Light 3 paraglider) — more agile and responsive than the dragon.
+- Fuchur — gentle turns and a longer coast.
+- Boy with Bicycle & E.T. — quick response with little coast.
+- DeLorean — weighty, slower turns with more coast.
+- UFO — snappy turns with minimal coast.
 
-The camera always follows your avatar from behind. Your avatar, FTP, and accuracy settings are saved in the browser.
+Each avatar has its own steering response; forward speed and watt-driven altitude remain the same. The camera always follows your avatar from behind. Your avatar, FTP, and accuracy settings are saved in the browser.
 
 ## Connecting trainers and sensors
 
@@ -128,7 +128,7 @@ Without this flag, devices must be paired manually after every page load. Messag
 - **Save a screenshot:** An in-game screenshot (including the HUD and bottom workout timeline overlay) is captured automatically at the end of a flight or anytime via **Screenshot**, and can be downloaded from the summary via **Save .PNG**.
 - **Ghost rides:** Saving a ride in the summary (see [Saving score & ghost](#saving-score-ghost)) stores it as a `.loop-kicker-journey-ghost.json` file. The file contains the workout, terrain (**Flat** or **Hilly**, plus the terrain profile for **Hilly**), and your watts and score for every second. Loading a ghost restores its workout and terrain, locking the terrain selection while the ghost is loaded so you race through the same rings. Existing ERG Lock ghosts remain available in their own legacy category and retain their original trainer behavior. Older ghost files may contain an accuracy setting, but it is ignored; ring size is always fixed at `±30 W`. A translucent cyan copy of your avatar flies beside you. Everyone flies at the same forward speed, so it stays one second (one ring) ahead of you; watts only change its flight altitude. The HUD shows the ghost's watts and your score difference, and the summary reports who won.
 - <a id="ghost-battle"></a>**Ghost Battle:** Put ghost ride files into `data/ghostrides/` and run `node server.js` (set `GHOSTRIDES_DIR` to use a different folder). The **Latest Scores / Ghost Riders** panel on **Training Selection** (**Step 2**) shows the three highest-scoring rides per terrain across workouts matching the duration and intensity filters. Filtering uses each ride's saved workout and the current FTP, including custom workouts; the displayed duration is the recorded ride time, which can be shorter than the workout. Scores without a ghost file remain visible but cannot be raced; they use the matching built-in workout for filtering, or are excluded with a notice if their workout is unavailable. Each entry shows its workout, rider, score, date, duration, FTP, and avatar when available. Racing a ghost is optional: click a ride to load it as ghost together with its workout, FTP, Mode, and wind course; click it again or click **Ride without ghost** to remove it. Then choose your avatar in **Step 3** and click **Start Flight**; the ghost flies as a copy of the avatar you pick. The ghost's FTP is used only while the ghost is selected, so your saved FTP stays unchanged and is restored when you remove the ghost. Without `server.js` (for example via `file://`), the panel stays hidden.
-- <a id="saving-score-ghost"></a>**Saving score & ghost:** With `server.js`, the summary shows at the top your score and a **Your Name** field for every ride, including rides ended early with **End Race** (their shorter ride simply scores fewer points). Click **Save** to store the ride under that name (remembered in the browser for next time): the ghost file goes into `data/ghostrides/` (named `<workout>_<mode>_<date>_<time>.loop-kicker-journey-ghost.json`), where it can appear in the **Latest Scores / Ghost Riders** panel if it ranks among the top matching rides, and the score is added to `data/loop-kicker-journey-scores.json` (set `LOOP_KICKER_SCORES_FILE` to use a different file). Scores are ranked separately per selected workout (preset key, or a hash of an uploaded `.zwo`) and terrain (**Flat** or **Hilly**); legacy ERG rides remain separate. The avatar does not matter. Already before saving, the summary shows in large type the rank your score gets in that category (medal for the top 3), e.g. *🥈 Rank #2 of 5*, next to the current top 3 with names and scores. After **Save**, the name field disappears and the top 3 is refreshed, with your entry highlighted if you made it.
+- <a id="saving-score-ghost"></a>**Saving score & ghost:** With `server.js`, the summary shows at the top your score and a **Your Name** field for every ride, including rides ended early with **End Race** (their shorter ride simply scores fewer points). Click **Save** to store the ride under that name (remembered in the browser for next time): the ghost file goes into `data/ghostrides/` (named `<workout>_<mode>_<date>_<time>.loop-kicker-journey-ghost.json`), where it can appear in the **Latest Scores / Ghost Riders** panel if it ranks among the top matching rides, and the score is added to `data/loop-kicker-journey-scores.json` (set `LOOP_KICKER_SCORES_FILE` to use a different file). Scores are ranked separately per selected workout (preset key, or a hash of an uploaded `.zwo`) and terrain (**Flat** or **Hilly**); legacy ERG rides remain separate, but avatars share the same rankings. Already before saving, the summary shows in large type the rank your score gets in that category (medal for the top 3), e.g. *🥈 Rank #2 of 5*, next to the current top 3 with names and scores. After **Save**, the name field disappears and the top 3 is refreshed, with your entry highlighted if you made it.
 
 ## Screenshots
 

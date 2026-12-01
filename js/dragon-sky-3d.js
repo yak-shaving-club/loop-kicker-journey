@@ -84,6 +84,15 @@ const BIRD_FLOCK_SPAWN_AHEAD_Z = 400;
 const BIRD_FLOCK_FIRST_DELAY_SEC = [8, 14];
 const BIRD_FLOCK_GAP_SEC = [12, 24];
 
+const AVATAR_STEERING_PROFILES = {
+    aero_wyvern: { turnRate: 1, acceleration: 1, damping: 1, lateral: 1 },
+    paramotor: { turnRate: 1.35, acceleration: 1.45, damping: 1.2, lateral: 1.25 },
+    fuchur: { turnRate: 0.8, acceleration: 0.7, damping: 0.7, lateral: 0.75 },
+    et_bike: { turnRate: 1.08, acceleration: 1.35, damping: 1.4, lateral: 1.25 },
+    delorean: { turnRate: 0.72, acceleration: 0.85, damping: 0.8, lateral: 0.85 },
+    mars_ufo: { turnRate: 1.18, acceleration: 1.85, damping: 1.8, lateral: 1.5 }
+};
+
 class DragonSky3DEngine {
     constructor(containerEl) {
         this.container = containerEl;
@@ -3657,6 +3666,11 @@ class DragonSky3DEngine {
             : (mouseSteerInput !== 0 ? mouseSteerInput : sensorSteerInput);
         const steerInput = Math.max(-1, Math.min(1, rawSteerInput));
         const stepDt = Math.min(0.05, Math.max(0.001, dt));
+        const steering = AVATAR_STEERING_PROFILES[state.avatarType] || AVATAR_STEERING_PROFILES.aero_wyvern;
+        const turnRate = DRAGON_HEADING_TURN_RATE * steering.turnRate;
+        const steerAcceleration = DRAGON_STEER_INERTIA_ACCEL * steering.acceleration;
+        const steerDamping = DRAGON_STEER_INERTIA_DAMPING * steering.damping;
+        const lateralSmoothing = DRAGON_LATERAL_VELOCITY_SMOOTHING * steering.lateral;
 
         // If the dragon is touching a canyon wall, keep it aligned with the canyon direction
         // while allowing steering inward away from the wall immediately
@@ -3692,7 +3706,7 @@ class DragonSky3DEngine {
                 targetHeading = canyonTangentHeading;
             }
             const prevHeading = this.dragonHeadingAngle;
-            const nextHeading = prevHeading + (targetHeading - prevHeading) * Math.min(1, stepDt * DRAGON_STEER_INERTIA_ACCEL * 2.0);
+            const nextHeading = prevHeading + (targetHeading - prevHeading) * Math.min(1, stepDt * steerAcceleration * 2.0);
             this.dragonHeadingAngle = Math.abs(targetHeading - nextHeading) < 0.0005 ? targetHeading : nextHeading;
             this.dragonHeadingVelocity = (this.dragonHeadingAngle - prevHeading) / stepDt;
             if (Math.abs(this.dragonHeadingVelocity) < 0.001) {
@@ -3700,8 +3714,8 @@ class DragonSky3DEngine {
             }
         } else {
             // Smooth rotational inertia for left/right steering: accelerate turn rate on input, coast smoothly to 0 on release
-            const targetYawRate = steerInput * DRAGON_HEADING_TURN_RATE;
-            const steerInertiaRate = steerInput !== 0 ? DRAGON_STEER_INERTIA_ACCEL : DRAGON_STEER_INERTIA_DAMPING;
+            const targetYawRate = steerInput * turnRate;
+            const steerInertiaRate = steerInput !== 0 ? steerAcceleration : steerDamping;
             this.dragonHeadingVelocity += (targetYawRate - this.dragonHeadingVelocity) * Math.min(1, stepDt * steerInertiaRate);
             if (steerInput === 0 && Math.abs(this.dragonHeadingVelocity) < 0.001) {
                 this.dragonHeadingVelocity = 0;
@@ -3724,7 +3738,7 @@ class DragonSky3DEngine {
             const directStepX = Math.sin(this.dragonHeadingAngle) * forwardSpeed * dt;
             const canyonHeadingStepX = Math.sin(canyonTangentHeading) * forwardSpeed * dt;
             const targetLateralVelX = (directStepX - canyonHeadingStepX) / Math.max(0.001, dt);
-            this.dragonLateralVelocityX += (targetLateralVelX - this.dragonLateralVelocityX) * Math.min(1, stepDt * DRAGON_LATERAL_VELOCITY_SMOOTHING);
+            this.dragonLateralVelocityX += (targetLateralVelX - this.dragonLateralVelocityX) * Math.min(1, stepDt * lateralSmoothing);
             if (this.wallContactSide === -1 && this.dragonLateralVelocityX < 0) {
                 this.dragonLateralVelocityX = 0;
             } else if (this.wallContactSide === 1 && this.dragonLateralVelocityX > 0) {
@@ -3736,7 +3750,7 @@ class DragonSky3DEngine {
             const targetIdleVelX = (steerInput !== 0 || Math.abs(this.dragonHeadingVelocity) > 0.005)
                 ? Math.sin(this.dragonHeadingAngle - canyonTangentHeading) * 14.0
                 : 0;
-            this.dragonLateralVelocityX += (targetIdleVelX - this.dragonLateralVelocityX) * Math.min(1, stepDt * DRAGON_LATERAL_VELOCITY_SMOOTHING);
+            this.dragonLateralVelocityX += (targetIdleVelX - this.dragonLateralVelocityX) * Math.min(1, stepDt * lateralSmoothing);
             if (this.wallContactSide === -1 && this.dragonLateralVelocityX < 0) {
                 this.dragonLateralVelocityX = 0;
             } else if (this.wallContactSide === 1 && this.dragonLateralVelocityX > 0) {
@@ -3808,7 +3822,7 @@ class DragonSky3DEngine {
         this.dragonGroup.position.set(dragonWorldX, this.dragonCurrentY, this.flightZ);
 
         if (isMovingForward || steerInput !== 0 || Math.abs(this.dragonHeadingVelocity) > 0.005 || Math.abs(this.dragonVelocityY) > 0.02) {
-            const normalizedYawRate = this.dragonHeadingVelocity / DRAGON_HEADING_TURN_RATE;
+            const normalizedYawRate = this.dragonHeadingVelocity / turnRate;
             const headingRelToCanyon = this.dragonHeadingAngle - canyonTangentHeading;
             const steerVisualRoll = (
                 -steerInput * DRAGON_ROLL_STEER_INPUT_GAIN
