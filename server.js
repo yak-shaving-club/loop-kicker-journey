@@ -75,6 +75,7 @@ async function listGhostRides() {
             rides.push({
                 file: fileName,
                 workoutKey: typeof data.workoutKey === 'string' ? data.workoutKey : null,
+                workoutXml: typeof data.workoutXml === 'string' ? data.workoutXml : null,
                 riderName: typeof data.riderName === 'string' ? sanitizeRiderName(data.riderName) || null : null,
                 workoutName: typeof data.workoutName === 'string' ? data.workoutName : 'Ghost Ride',
                 recordedAt: typeof data.recordedAt === 'string' ? data.recordedAt : null,
@@ -239,7 +240,33 @@ async function handleGhostRidesApi(request, response, pathname) {
         return;
     }
     if (pathname === '/api/ghostrides') {
-        sendJson(response, 200, { ghostRides: await listGhostRides() });
+        const [ghostRides, scores] = await Promise.all([listGhostRides(), readJsonArrayFile(RIDE_SCORES_FILE)]);
+        const byFile = new Map(ghostRides.map((ride) => [ride.file, ride]));
+        const reserved = new Set(scores.map((score) => byFile.get(score.ghostFile)).filter(Boolean));
+        const matched = new Set();
+        const scoresWithoutGhost = [];
+        for (const score of scores) {
+            let ride = byFile.get(score.ghostFile);
+            if (!ride && Number.isFinite(score.durationSec) && Number.isFinite(Date.parse(score.date))) {
+                const candidates = ghostRides.filter((ghost) => !reserved.has(ghost) && !matched.has(ghost)
+                    && ghost.workoutName === score.workoutName
+                    && ghost.resistanceMode === normalizeResistanceMode(score.resistanceMode)
+                    && ghost.finalScore === score.score
+                    && ghost.durationSec === score.durationSec
+                    && ghost.ftp === score.ftp
+                    && Number.isFinite(Date.parse(ghost.recordedAt))
+                    && Math.abs(Date.parse(score.date) - Date.parse(ghost.recordedAt) - score.durationSec * 1000) <= 2000);
+                if (candidates.length === 1) ride = candidates[0];
+            }
+            if (ride) {
+                matched.add(ride);
+                if (!ride.riderName) ride.riderName = score.riderName;
+                if (!ride.workoutKey) ride.workoutKey = score.workoutKey;
+            } else {
+                scoresWithoutGhost.push(score);
+            }
+        }
+        sendJson(response, 200, { ghostRides, scoresWithoutGhost });
         return;
     }
     const text = await readGhostRideFile(pathname.slice('/api/ghostrides/'.length));

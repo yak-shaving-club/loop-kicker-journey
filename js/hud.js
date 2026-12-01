@@ -1080,6 +1080,7 @@ function renderPresetWorkoutCards() {
             state.durationFilter = 'all';
             state.intensityFilter = 'all';
             renderPresetWorkoutCards();
+            renderWorkoutGhostRides();
         });
         emptyDiv.appendChild(msgSpan);
         emptyDiv.appendChild(resetBtn);

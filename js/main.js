@@ -29,6 +29,7 @@ function applyFtpWatts(rawValue, persist = true) {
         }
         updateExpectedWorkoutMetricsUI();
         renderPresetWorkoutCards();
+        renderWorkoutGhostRides();
         updateAvatarReadySummaryUI();
         updateLiveHud();
     }
@@ -615,6 +616,7 @@ document.querySelectorAll('[data-duration-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
         state.durationFilter = btn.getAttribute('data-duration-filter') || 'all';
         renderPresetWorkoutCards();
+        renderWorkoutGhostRides();
     });
 });
 
@@ -622,6 +624,7 @@ document.querySelectorAll('[data-intensity-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
         state.intensityFilter = btn.getAttribute('data-intensity-filter') || 'all';
         renderPresetWorkoutCards();
+        renderWorkoutGhostRides();
     });
 });
 

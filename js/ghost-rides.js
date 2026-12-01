@@ -239,7 +239,7 @@ function loadGhostRideFromText(text, fileName = null) {
 }
 
 // -------------------------------------------------------------------------
-// Best scores & ghost rides of the selected workout (Training Selection), served by server.js
+// Scores & ghost rides matching the workout filters (Training Selection), served by server.js
 // -------------------------------------------------------------------------
 const GHOST_RIDES_API_URL = 'api/ghostrides';
 const GHOST_MODE_LABELS = { flat: 'Flat', hilly: 'Hilly', erg: 'ERG Lock (legacy)' };
@@ -250,14 +250,28 @@ const GHOST_RANK_MEDALS = ['🥇', '🥈', '🥉'];
 let ghostRideListPromise = null;
 // Workouts with saved ghost rides, for the ghost icon on the workout cards
 let ghostRideIndex = null;
-// Ignores ghost list responses that arrive after a newer workout selection
+// Ignores ghost list responses that arrive after a newer render
 let workoutGhostRenderToken = 0;
+const ghostWorkoutCache = new Map();
 
 async function fetchGhostRideList() {
     const res = await fetch(GHOST_RIDES_API_URL, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    return Array.isArray(data.ghostRides) ? data.ghostRides : [];
+    if (!Array.isArray(data.ghostRides) || !Array.isArray(data.scoresWithoutGhost)) {
+        throw new Error('Invalid ghost ride list response.');
+    }
+    return data.ghostRides.concat(data.scoresWithoutGhost.map((score) => ({
+        file: null,
+        workoutKey: score.workoutKey,
+        workoutName: score.workoutName,
+        riderName: score.riderName,
+        recordedAt: score.date,
+        finalScore: score.score,
+        durationSec: score.durationSec,
+        ftp: score.ftp,
+        resistanceMode: score.resistanceMode
+    })));
 }
 
 function getGhostRideList(forceReload = false) {
@@ -280,6 +294,7 @@ function updateGhostRideIndex(rides) {
     // Older ghost files without workoutKey are matched by workout name
     const names = new Set();
     rides.forEach((ride) => {
+        if (!ride.file) return;
         if (ride.workoutKey) keys.add(ride.workoutKey.toLowerCase());
         else if (ride.workoutName) names.add(ride.workoutName);
     });
@@ -302,15 +317,38 @@ function createGhostAvailableIcon() {
     return icon;
 }
 
-function isRideOfSelectedWorkout(ride) {
-    if (ride.workoutKey) return ride.workoutKey.toLowerCase() === getWorkoutKey().toLowerCase();
-    return Boolean(state.workout) && ride.workoutName === state.workout.name;
+function getGhostWorkout(ride) {
+    let workout;
+    if (ride.workoutXml && !ghostWorkoutCache.has(ride.workoutXml)) {
+        try {
+            ghostWorkoutCache.set(ride.workoutXml, parseZwiftWorkoutXml(ride.workoutXml));
+        } catch (error) {
+            console.warn(`Could not classify ghost workout ${ride.file}:`, error);
+            ghostWorkoutCache.set(ride.workoutXml, null);
+        }
+    }
+    if (ride.workoutXml) {
+        workout = ghostWorkoutCache.get(ride.workoutXml);
+    } else {
+        const preset = getParsedPresets().find(({ key }) => key.toLowerCase() === String(ride.workoutKey || '').toLowerCase());
+        workout = preset && preset.workout;
+    }
+    return workout || null;
 }
 
-// Best GHOST_LEADERBOARD_SIZE rides of the selected workout per terrain Mode
+function matchesGhostWorkoutFilters(ride) {
+    if (state.durationFilter === 'all' && state.intensityFilter === 'all') return true;
+    const workout = getGhostWorkout(ride);
+    if (!workout) return false;
+    const category = categorizeWorkout(workout, state.ftp);
+    return (state.durationFilter === 'all' || category.durationKey === state.durationFilter)
+        && (state.intensityFilter === 'all' || category.intensityKey === state.intensityFilter);
+}
+
+// Best GHOST_LEADERBOARD_SIZE matching rides per terrain mode
 function buildWorkoutGhostLeaderboards(rides) {
     const groups = new Map();
-    rides.filter(isRideOfSelectedWorkout).forEach((ride) => {
+    rides.filter((ride) => Number.isFinite(ride.finalScore) && matchesGhostWorkoutFilters(ride)).forEach((ride) => {
         const mode = normalizeResistanceMode(ride.resistanceMode) || ride.resistanceMode || '';
         if (!groups.has(mode)) groups.set(mode, []);
         groups.get(mode).push(ride);
@@ -320,14 +358,14 @@ function buildWorkoutGhostLeaderboards(rides) {
         .map(([resistanceMode, modeRides]) => ({
             resistanceMode,
             rides: modeRides
-                .sort((a, b) => (b.finalScore ?? -Infinity) - (a.finalScore ?? -Infinity))
+                .sort((a, b) => b.finalScore - a.finalScore || String(a.recordedAt || '').localeCompare(String(b.recordedAt || '')))
                 .slice(0, GHOST_LEADERBOARD_SIZE)
         }))
         .sort((a, b) => modeRank(a.resistanceMode) - modeRank(b.resistanceMode));
 }
 
 function describeGhostRide(ride) {
-    const parts = [];
+    const parts = [ride.workoutName || 'Ghost Ride'];
     const recorded = ride.recordedAt ? new Date(ride.recordedAt) : null;
     if (recorded && !isNaN(recorded)) parts.push(recorded.toLocaleDateString());
     if (ride.durationSec) parts.push(`${Math.max(1, Math.round(ride.durationSec / 60))} min`);
@@ -348,8 +386,9 @@ function createWorkoutGhostRideButton(ride, idx) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.setAttribute('aria-pressed', String(isSelected));
-    btn.title = isSelected ? 'Click again to ride without this ghost' : 'Race against this ride as ghost';
-    btn.className = `w-full text-left rounded-xl px-2.5 py-2 border transition cursor-pointer flex items-center gap-2.5 disabled:opacity-50 disabled:cursor-wait ${isSelected
+    btn.title = !ride.file ? 'Ghost ride file unavailable' : (isSelected ? 'Click again to ride without this ghost' : 'Race against this ride as ghost');
+    btn.disabled = !ride.file;
+    btn.className = `w-full text-left rounded-xl px-2.5 py-2 border transition cursor-pointer flex items-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed ${isSelected
         ? 'bg-blue-500/20 border-blue-400 shadow-md shadow-blue-500/15'
         : 'bg-gray-950/80 hover:bg-blue-500/10 border-gray-800 hover:border-blue-400/50'}`;
 
@@ -365,7 +404,7 @@ function createWorkoutGhostRideButton(ride, idx) {
     riderEl.textContent = ride.riderName || 'Unknown rider';
     const detailEl = document.createElement('div');
     detailEl.className = 'text-[10px] text-gray-400 truncate';
-    detailEl.textContent = describeGhostRide(ride);
+    detailEl.textContent = `${describeGhostRide(ride)}${ride.file ? '' : ' · Ghost unavailable'}`;
     textEl.append(riderEl, detailEl);
 
     const scoreEl = document.createElement('div');
@@ -383,7 +422,7 @@ function createWorkoutGhostRideButton(ride, idx) {
     return btn;
 }
 
-// Shows the top rides of the selected workout per Mode; the section stays hidden without server.js
+// Shows the top matching rides per mode; the section stays hidden without server.js
 async function renderWorkoutGhostRides(forceReload = false) {
     const section = document.getElementById('workoutGhostSection');
     if (!section || !state.workout || !/^https?:$/.test(window.location.protocol)) return;
@@ -401,12 +440,16 @@ async function renderWorkoutGhostRides(forceReload = false) {
     const listEl = document.getElementById('workoutGhostList');
     listEl.replaceChildren();
     const groups = buildWorkoutGhostLeaderboards(rides);
+    const unclassifiedCount = state.durationFilter === 'all' && state.intensityFilter === 'all'
+        ? 0
+        : rides.filter((ride) => Number.isFinite(ride.finalScore) && !getGhostWorkout(ride)).length;
+    const unavailableNotice = unclassifiedCount ? `${unclassifiedCount} score(s) excluded: workout data unavailable` : '';
     if (groups.length === 0) {
         const emptyEl = document.createElement('p');
         emptyEl.className = 'col-span-full text-xs text-gray-400';
-        emptyEl.textContent = 'No saved rides for this workout yet — finish it and save your score to set the first ghost.';
+        emptyEl.textContent = 'No saved rides match these workout filters yet.';
         listEl.appendChild(emptyEl);
-        setWorkoutGhostStatus('');
+        setWorkoutGhostStatus(unavailableNotice, Boolean(unavailableNotice));
         return;
     }
     groups.forEach((group) => {
@@ -419,7 +462,7 @@ async function renderWorkoutGhostRides(forceReload = false) {
         group.rides.forEach((ride, idx) => groupEl.appendChild(createWorkoutGhostRideButton(ride, idx)));
         listEl.appendChild(groupEl);
     });
-    setWorkoutGhostStatus(state.ghost ? '' : '— pick a ride to race it as ghost (optional)');
+    setWorkoutGhostStatus(unavailableNotice || (state.ghost ? '' : '— pick a ride to race it as ghost (optional)'), Boolean(unavailableNotice));
 }
 
 async function toggleWorkoutGhostRide(ride, isSelected) {
