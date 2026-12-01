@@ -81,7 +81,7 @@ Transitions are smoothed so short target changes don't toggle the music. The mus
 | Drag left / right | Steer left/right on the 3D view |
 | Drag up / down | Increase/decrease power on the 3D view (in simulation mode) |
 
-Steering is always available. Obstacles can be enabled or disabled with the corresponding option. Watch out for the red birds: every now and then a flock flies towards you at the altitude of the rings, so steer around it or change your height. Colliding with a bird costs 200 points (bird strike).
+Steering is always available. Obstacles can be enabled or disabled with the corresponding option. Watch out for the red birds: every now and then a flock of 16, spread out along the flight path, flies towards you at the altitude of the rings, so steer around it or change your height. Colliding with a bird costs 200 points (bird strike).
 
 ## Avatars
 

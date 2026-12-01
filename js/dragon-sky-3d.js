@@ -76,8 +76,9 @@ const BIRD_STRIKE_PENALTY_POINTS = 200;
 const BIRD_STRIKE_SHAKE_SEC = 0.5;
 // Birds arrive in occasional flocks that fly at the donut ring altitude, with calm gaps in between
 const BIRD_FLOCK_COUNT = 3;
-const BIRDS_PER_FLOCK = 8;
+const BIRDS_PER_FLOCK = 16;
 const BIRD_FLOCK_SPREAD = 2.0; // Scales how loosely the birds of a flock are spread out
+const BIRD_FLOCK_DEPTH_Z = 144;
 const BIRD_FLOCK_SPEED_Z = 12.0;
 const BIRD_FLOCK_SPAWN_AHEAD_Z = 400;
 const BIRD_FLOCK_FIRST_DELAY_SEC = [8, 14];
@@ -2095,12 +2096,19 @@ class DragonSky3DEngine {
         flock.active = true;
         flock.z = this.flightZ - BIRD_FLOCK_SPAWN_AHEAD_Z;
         flock.xOffset = (Math.random() - 0.5) * 14;
+        const depthOffsets = flock.birds.map((_, i) =>
+            ((i + Math.random()) / flock.birds.length - 0.5) * BIRD_FLOCK_DEPTH_Z
+        );
+        for (let i = depthOffsets.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [depthOffsets[i], depthOffsets[j]] = [depthOffsets[j], depthOffsets[i]];
+        }
         flock.birds.forEach((b, i) => {
             const angle = (i / flock.birds.length) * Math.PI * 2 + Math.random() * 0.6;
             const radius = i === 0 ? 0 : (3 + Math.random() * 6) * BIRD_FLOCK_SPREAD;
             b.offsetX = Math.cos(angle) * radius * 1.4;
             b.offsetY = Math.sin(angle) * radius * 0.7;
-            b.offsetZ = (Math.random() - 0.5) * 18 * BIRD_FLOCK_SPREAD;
+            b.offsetZ = depthOffsets[i];
             b.hit = false;
             b.lastRelZ = null;
             b.group.visible = true;
@@ -2109,12 +2117,11 @@ class DragonSky3DEngine {
     }
 
     positionBirdFlock(flock) {
-        const ringY = this.getRingFlightAltitudeAtZ(flock.z);
         flock.birds.forEach((b) => {
             const z = flock.z + b.offsetZ;
             b.group.position.set(
                 getSimulatedTurnOffsetX(z) + flock.xOffset + b.offsetX,
-                ringY + b.offsetY + Math.sin(b.flapOffset * 0.5) * 0.5,
+                this.getRingFlightAltitudeAtZ(z) + b.offsetY + Math.sin(b.flapOffset * 0.5) * 0.5,
                 z
             );
         });
