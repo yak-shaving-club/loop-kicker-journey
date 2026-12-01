@@ -637,6 +637,7 @@ function executeWorkoutTick() {
         if (state.streakSeconds % RING_STREAK_MILESTONE === 0) {
             const tier = state.streakSeconds / RING_STREAK_MILESTONE;
             const bonusPts = RING_STREAK_BONUS_PER_TIER * tier;
+            state.ringStreakLevelCounts[tier] = (state.ringStreakLevelCounts[tier] || 0) + 1;
             state.totalScore += bonusPts;
             spawnRingStreakSplash(state.streakSeconds, tier, bonusPts);
             fxEngine.spawnAccuracyBurst(arenaRect.left + arenaRect.width * 0.5, arenaRect.top + arenaRect.height * 0.3, 1, true);
@@ -843,9 +844,11 @@ function resetWorkoutSession() {
     state.lastPointsAwarded = 0;
     state.streakSeconds = 0;
     state.maxStreakSeconds = 0;
+    state.ringStreakLevelCounts = {};
     state.comboMultiplier = 1.0;
     state.inZoneSeconds = 0;
     state.gatesPassedCount = 0;
+    state.birdsHitCount = 0;
     state.obstaclesDestroyedCount = 0;
     state.obstacleHitsCount = 0;
     state.arrowHitsCount = 0;
@@ -988,6 +991,12 @@ function finishWorkoutAndShowSummary() {
     document.getElementById('summaryRankBadge').textContent = rank;
     document.getElementById('summaryTotalScore').textContent = formatSwissNumber(state.totalScore);
     document.getElementById('summaryMaxStreak').textContent = `Streak ${formatSwissNumber(state.maxStreakSeconds)}s • ${state.gatesPassedCount} Gates • ${state.obstaclesDestroyedCount} Blasted`;
+    const streakLevels = Object.entries(state.ringStreakLevelCounts)
+        .sort(([levelA], [levelB]) => Number(levelA) - Number(levelB))
+        .map(([level, count]) => `Level ${level} × ${formatSwissNumber(count)}`)
+        .join(' · ');
+    document.getElementById('summaryRingStreakLevels').textContent = streakLevels || 'No streak levels reached';
+    document.getElementById('summaryBirdsHit').textContent = formatSwissNumber(state.birdsHitCount);
     document.getElementById('summaryTimeInZone').textContent = `${inZonePct.toFixed(1)}%`;
     document.getElementById('summaryTimeInZoneSec').textContent = `${state.inZoneSeconds}s of ${metrics.durationSec}s`;
     document.getElementById('summaryWattMatchPct').textContent = `${wattMatchPct.toFixed(1)}%`;

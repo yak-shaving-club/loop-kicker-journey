@@ -2143,6 +2143,7 @@ class DragonSky3DEngine {
         bird.hit = true;
         bird.group.visible = false;
 
+        state.birdsHitCount += 1;
         state.totalScore = Math.max(0, state.totalScore - BIRD_STRIKE_PENALTY_POINTS);
         soundEngine.playBirdCrash();
         spawnBirdStrikePopup(BIRD_STRIKE_PENALTY_POINTS);

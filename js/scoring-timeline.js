@@ -373,7 +373,7 @@ function spawnGhostScorePopup(points, screenPos) {
 }
 
 const RING_STREAK_MILESTONE = 15;
-const RING_STREAK_BONUS_PER_TIER = 250;
+const RING_STREAK_BONUS_PER_TIER = 500;
 const RING_STREAK_TITLES = ['NICE STREAK!', 'ON FIRE!', 'UNSTOPPABLE!', 'DRAGON MASTER!', 'LEGENDARY!'];
 const RING_STREAK_COLORS = ['text-blue-300', 'text-blue-300', 'text-blue-400', 'text-blue-400', 'text-blue-300'];
 
