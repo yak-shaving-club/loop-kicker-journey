@@ -295,38 +295,6 @@ const PRESET_WORKOUTS = {
         <Cooldown Duration="60" PowerLow="0.65" PowerHigh="0.45"/>
     </workout>
 </workout_file>`,
-    endurance_wave_matrix: `<?xml version="1.0" encoding="UTF-8"?>
-<workout_file>
-    <author>Loop Kicker Journey Pro</author>
-    <name>Harmonic Wave &amp; Step Matrix</name>
-    <description>25-minute multi-zone wave matrix with 36 dynamic power changes across tempo, threshold, and VO2max.</description>
-    <sportType>bike</sportType>
-    <workout>
-        <Warmup Duration="75" PowerLow="0.50" PowerHigh="0.74"/>
-        <SteadyState Duration="40" Power="0.80"/>
-        <SteadyState Duration="40" Power="0.92"/>
-        <SteadyState Duration="35" Power="1.04"/>
-        <SteadyState Duration="40" Power="0.86"/>
-        <SteadyState Duration="40" Power="0.72"/>
-        <SteadyState Duration="40" Power="0.88"/>
-        <SteadyState Duration="35" Power="1.00"/>
-        <SteadyState Duration="30" Power="1.14"/>
-        <SteadyState Duration="40" Power="0.90"/>
-        <SteadyState Duration="45" Power="0.64"/>
-        <IntervalsT Repeat="5" OnDuration="35" OffDuration="25" OnPower="1.08" OffPower="0.82"/>
-        <SteadyState Duration="45" Power="0.60"/>
-        <Ramp Duration="50" PowerLow="0.68" PowerHigh="1.16"/>
-        <SteadyState Duration="35" Power="0.74"/>
-        <SteadyState Duration="35" Power="0.96"/>
-        <SteadyState Duration="30" Power="1.12"/>
-        <SteadyState Duration="25" Power="1.26"/>
-        <SteadyState Duration="45" Power="0.62"/>
-        <IntervalsT Repeat="4" OnDuration="30" OffDuration="20" OnPower="1.18" OffPower="0.76"/>
-        <SteadyState Duration="35" Power="0.94"/>
-        <SteadyState Duration="25" Power="1.28"/>
-        <Cooldown Duration="75" PowerLow="0.68" PowerHigh="0.45"/>
-    </workout>
-</workout_file>`,
     sweet_spot: `<?xml version="1.0" encoding="UTF-8"?>
 <workout_file>
     <author>Loop Kicker Journey Pro</author>
@@ -365,157 +333,84 @@ const PRESET_WORKOUTS = {
         <Cooldown Duration="30" PowerLow="0.75" PowerHigh="0.50"/>
     </workout>
 </workout_file>`,
-    active_recovery_flush: `<?xml version="1.0" encoding="UTF-8"?>
+    express30_tabata_micro_bursts: `<?xml version="1.0" encoding="UTF-8"?>
 <workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>Active Recovery Flush (Z1)</name>
-    <description>Low-strain Zone 1 spin (45–55% FTP) promoting capillary blood flow and metabolite clearance without neuromuscular fatigue.</description>
+    <author>Loop Kicker Journey 30-Minute Express</author>
+    <name>30m Tabata Micro-Bursts</name>
+    <description>VO2max &amp; sprint punch: 3 × (8 × 20s @ 150% / 10s @ 50% FTP) with 4-minute recoveries. Maximum cardiovascular and anaerobic stimulus in minimal time — ride hard sessions like this at most 2–3× per week.</description>
     <sportType>bike</sportType>
     <workout>
-        <Warmup Duration="180" PowerLow="0.40" PowerHigh="0.50"/>
-        <SteadyState Duration="300" Power="0.50"/>
-        <SteadyState Duration="300" Power="0.55"/>
+        <Warmup Duration="240" PowerLow="0.60" PowerHigh="0.85"/>
+        <IntervalsT Repeat="2" OnDuration="10" OffDuration="20" OnPower="1.25" OffPower="0.60"/>
+        <IntervalsT Repeat="8" OnDuration="20" OffDuration="10" OnPower="1.50" OffPower="0.50"/>
         <SteadyState Duration="240" Power="0.50"/>
-        <Cooldown Duration="180" PowerLow="0.50" PowerHigh="0.40"/>
+        <IntervalsT Repeat="8" OnDuration="20" OffDuration="10" OnPower="1.50" OffPower="0.50"/>
+        <SteadyState Duration="240" Power="0.50"/>
+        <IntervalsT Repeat="8" OnDuration="20" OffDuration="10" OnPower="1.50" OffPower="0.50"/>
+        <Cooldown Duration="300" PowerLow="0.60" PowerHigh="0.45"/>
     </workout>
 </workout_file>`,
-    aerobic_zone2_base: `<?xml version="1.0" encoding="UTF-8"?>
+    express30_billat_30_30: `<?xml version="1.0" encoding="UTF-8"?>
 <workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>Mitochondrial Zone 2 Base</name>
-    <description>Sustained Zone 2 endurance ride (65–73% FTP) to stimulate PGC-1α mitochondrial biogenesis, capillary density, and fat oxidation.</description>
+    <author>Loop Kicker Journey 30-Minute Express</author>
+    <name>30m Billat 30/30s</name>
+    <description>VO2max: 2 sets of 8 × (30s @ 120% / 30s @ 55% FTP) with a 3-minute set break. Keeps oxygen uptake high for a long time without flooding the legs with lactate — ride hard sessions like this at most 2–3× per week.</description>
     <sportType>bike</sportType>
     <workout>
-        <Warmup Duration="240" PowerLow="0.50" PowerHigh="0.65"/>
-        <SteadyState Duration="480" Power="0.66"/>
-        <SteadyState Duration="480" Power="0.70"/>
-        <SteadyState Duration="480" Power="0.73"/>
-        <SteadyState Duration="300" Power="0.68"/>
-        <Cooldown Duration="180" PowerLow="0.65" PowerHigh="0.48"/>
-    </workout>
-</workout_file>`,
-    polarised_lt1_endurance: `<?xml version="1.0" encoding="UTF-8"?>
-<workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>Polarized LT1 Aerobic Cruiser</name>
-    <description>45-minute Seiler-inspired first-lactate-threshold (LT1) cruise at 68–75% FTP building durable Type I slow-twitch fiber efficiency.</description>
-    <sportType>bike</sportType>
-    <workout>
-        <Warmup Duration="300" PowerLow="0.50" PowerHigh="0.68"/>
-        <SteadyState Duration="540" Power="0.68"/>
-        <SteadyState Duration="540" Power="0.72"/>
-        <SteadyState Duration="540" Power="0.75"/>
-        <SteadyState Duration="540" Power="0.70"/>
-        <Cooldown Duration="240" PowerLow="0.68" PowerHigh="0.48"/>
-    </workout>
-</workout_file>`,
-    sweet_spot_2x12: `<?xml version="1.0" encoding="UTF-8"?>
-<workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>2×12m Sweet Spot Builder</name>
-    <description>Classic 2×12-minute efforts at 88–92% FTP maximizing aerobic enzyme adaptation and muscular glycogen storage per unit of fatigue.</description>
-    <sportType>bike</sportType>
-    <workout>
-        <Warmup Duration="240" PowerLow="0.50" PowerHigh="0.78"/>
-        <SteadyState Duration="360" Power="0.88"/>
-        <SteadyState Duration="360" Power="0.92"/>
-        <SteadyState Duration="240" Power="0.55"/>
-        <SteadyState Duration="360" Power="0.89"/>
-        <SteadyState Duration="360" Power="0.92"/>
-        <Cooldown Duration="240" PowerLow="0.68" PowerHigh="0.45"/>
-    </workout>
-</workout_file>`,
-    low_cadence_torque: `<?xml version="1.0" encoding="UTF-8"?>
-<workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>Muscular Force Tempo (SE)</name>
-    <description>Sub-threshold tempo blocks (82–88% FTP) targeting high pedal torque and motor-unit recruitment to improve fatigue resistance.</description>
-    <sportType>bike</sportType>
-    <workout>
-        <Warmup Duration="210" PowerLow="0.50" PowerHigh="0.75"/>
-        <IntervalsT Repeat="4" OnDuration="240" OffDuration="90" OnPower="0.86" OffPower="0.58" Cadence="60" CadenceResting="90"/>
-        <Cooldown Duration="180" PowerLow="0.68" PowerHigh="0.45"/>
-    </workout>
-</workout_file>`,
-    lactate_clearance_over_unders: `<?xml version="1.0" encoding="UTF-8"?>
-<workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>MCT1 Lactate Shuttle Over-Unders</name>
-    <description>Alternates 2m at 92% FTP with 1m surges at 106% FTP to upregulate MCT1/MCT4 lactate transporters and clear lactate under load.</description>
-    <sportType>bike</sportType>
-    <workout>
-        <Warmup Duration="240" PowerLow="0.50" PowerHigh="0.82"/>
-        <SteadyState Duration="60" Power="0.60"/>
-        <IntervalsT Repeat="3" OnDuration="60" OffDuration="120" OnPower="1.06" OffPower="0.92"/>
-        <SteadyState Duration="240" Power="0.55"/>
-        <IntervalsT Repeat="3" OnDuration="60" OffDuration="120" OnPower="1.06" OffPower="0.92"/>
-        <Cooldown Duration="240" PowerLow="0.70" PowerHigh="0.45"/>
-    </workout>
-</workout_file>`,
-    classic_threshold_2x15: `<?xml version="1.0" encoding="UTF-8"?>
-<workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>2×15m MLSS Threshold Cruise</name>
-    <description>Sustained Maximal Lactate Steady State (98–100% FTP) intervals extending time-to-exhaustion (TTE) and raising functional threshold power.</description>
-    <sportType>bike</sportType>
-    <workout>
-        <Warmup Duration="240" PowerLow="0.50" PowerHigh="0.85"/>
-        <SteadyState Duration="60" Power="0.58"/>
-        <SteadyState Duration="900" Power="0.99"/>
-        <SteadyState Duration="300" Power="0.55"/>
-        <SteadyState Duration="900" Power="1.00"/>
-        <Cooldown Duration="240" PowerLow="0.70" PowerHigh="0.45"/>
-    </workout>
-</workout_file>`,
-    ronnestad_30_15_vo2: `<?xml version="1.0" encoding="UTF-8"?>
-<workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>Rønnestad 30/15 VO2max Blocks</name>
-    <description>Proven Rønnestad protocol (3×9.5m of 30s at 120% FTP / 15s at 50% FTP) maximizing time spent above 90% VO2max and stroke volume.</description>
-    <sportType>bike</sportType>
-    <workout>
-        <Warmup Duration="240" PowerLow="0.50" PowerHigh="0.80"/>
-        <SteadyState Duration="60" Power="0.55"/>
-        <IntervalsT Repeat="10" OnDuration="30" OffDuration="15" OnPower="1.20" OffPower="0.50"/>
+        <Warmup Duration="240" PowerLow="0.55" PowerHigh="0.85"/>
+        <IntervalsT Repeat="2" OnDuration="10" OffDuration="20" OnPower="1.25" OffPower="0.60"/>
+        <IntervalsT Repeat="8" OnDuration="30" OffDuration="30" OnPower="1.20" OffPower="0.55"/>
         <SteadyState Duration="180" Power="0.50"/>
-        <IntervalsT Repeat="10" OnDuration="30" OffDuration="15" OnPower="1.20" OffPower="0.50"/>
-        <Cooldown Duration="210" PowerLow="0.65" PowerHigh="0.45"/>
+        <IntervalsT Repeat="8" OnDuration="30" OffDuration="30" OnPower="1.20" OffPower="0.55"/>
+        <Cooldown Duration="360" PowerLow="0.60" PowerHigh="0.45"/>
     </workout>
 </workout_file>`,
-    seiler_4x4_vo2max: `<?xml version="1.0" encoding="UTF-8"?>
+    express30_sweet_spot: `<?xml version="1.0" encoding="UTF-8"?>
 <workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>Norwegian 4×4m VO2max Cardiac</name>
-    <description>Classic 4×4-minute intervals at 112% FTP with 3-minute recoveries proven to elevate maximal cardiac output and central O2 delivery.</description>
+    <author>Loop Kicker Journey 30-Minute Express</author>
+    <name>30m Sweet Spot Express</name>
+    <description>Endurance &amp; tempo toughness: 2 × (9m @ 92% / 2m @ 55% FTP). The best trade-off between effort and effect, even when you are already slightly fatigued.</description>
     <sportType>bike</sportType>
     <workout>
-        <Warmup Duration="240" PowerLow="0.50" PowerHigh="0.82"/>
-        <SteadyState Duration="60" Power="0.55"/>
-        <IntervalsT Repeat="4" OnDuration="240" OffDuration="180" OnPower="1.12" OffPower="0.52"/>
-        <Cooldown Duration="180" PowerLow="0.65" PowerHigh="0.45"/>
+        <Warmup Duration="240" PowerLow="0.55" PowerHigh="0.85"/>
+        <IntervalsT Repeat="2" OnDuration="10" OffDuration="20" OnPower="1.25" OffPower="0.60"/>
+        <IntervalsT Repeat="2" OnDuration="540" OffDuration="120" OnPower="0.92" OffPower="0.55"/>
+        <Cooldown Duration="180" PowerLow="0.60" PowerHigh="0.45"/>
     </workout>
 </workout_file>`,
-    billat_hard_start_vo2: `<?xml version="1.0" encoding="UTF-8"?>
+    express30_over_under: `<?xml version="1.0" encoding="UTF-8"?>
 <workout_file>
-    <author>Loop Kicker Journey Physiology</author>
-    <name>Billat Fast-Start VO2 Kinetics</name>
-    <description>4×3-minute intervals opening with 45s at 125% FTP settling to 108% FTP to accelerate VO2 kinetics and rapidly reach VO2max.</description>
+    <author>Loop Kicker Journey 30-Minute Express</author>
+    <name>30m Compressed Over-Unders</name>
+    <description>Threshold power (FTP): 2 × (8m alternating 2m @ 95% / 2m @ 105% FTP, then 3m @ 55% FTP). Trains lactate clearance under load — ideal before hard group rides.</description>
     <sportType>bike</sportType>
     <workout>
-        <Warmup Duration="210" PowerLow="0.50" PowerHigh="0.80"/>
-        <SteadyState Duration="60" Power="0.55"/>
-        <SteadyState Duration="45" Power="1.25"/>
-        <SteadyState Duration="135" Power="1.08"/>
-        <SteadyState Duration="150" Power="0.52"/>
-        <SteadyState Duration="45" Power="1.25"/>
-        <SteadyState Duration="135" Power="1.08"/>
-        <SteadyState Duration="150" Power="0.52"/>
-        <SteadyState Duration="45" Power="1.25"/>
-        <SteadyState Duration="135" Power="1.08"/>
-        <SteadyState Duration="150" Power="0.52"/>
-        <SteadyState Duration="45" Power="1.25"/>
-        <SteadyState Duration="135" Power="1.08"/>
-        <Cooldown Duration="180" PowerLow="0.65" PowerHigh="0.45"/>
+        <Warmup Duration="240" PowerLow="0.55" PowerHigh="0.85"/>
+        <IntervalsT Repeat="2" OnDuration="10" OffDuration="20" OnPower="1.25" OffPower="0.60"/>
+        <SteadyState Duration="120" Power="0.95"/>
+        <SteadyState Duration="120" Power="1.05"/>
+        <SteadyState Duration="120" Power="0.95"/>
+        <SteadyState Duration="120" Power="1.05"/>
+        <SteadyState Duration="180" Power="0.55"/>
+        <SteadyState Duration="120" Power="0.95"/>
+        <SteadyState Duration="120" Power="1.05"/>
+        <SteadyState Duration="120" Power="0.95"/>
+        <SteadyState Duration="120" Power="1.05"/>
+        <SteadyState Duration="180" Power="0.55"/>
+        <Cooldown Duration="180" PowerLow="0.60" PowerHigh="0.45"/>
+    </workout>
+</workout_file>`,
+    express30_low_cadence_strength: `<?xml version="1.0" encoding="UTF-8"?>
+<workout_file>
+    <author>Loop Kicker Journey 30-Minute Express</author>
+    <name>30m Low-Cadence Strength Endurance</name>
+    <description>Climbing &amp; torque: 3 × (5m @ 88% FTP at 55 rpm / 2m @ 55% FTP at 95 rpm). Simulates steep climbs and builds leg strength without an extreme heart rate.</description>
+    <sportType>bike</sportType>
+    <workout>
+        <Warmup Duration="240" PowerLow="0.55" PowerHigh="0.85"/>
+        <IntervalsT Repeat="2" OnDuration="10" OffDuration="20" OnPower="1.25" OffPower="0.60"/>
+        <IntervalsT Repeat="3" OnDuration="300" OffDuration="120" OnPower="0.88" OffPower="0.55" Cadence="55" CadenceResting="95"/>
+        <Cooldown Duration="240" PowerLow="0.60" PowerHigh="0.45"/>
     </workout>
 </workout_file>`,
     ftp_ramp_test_standard: `<?xml version="1.0" encoding="UTF-8"?>
@@ -779,6 +674,39 @@ function getGradientPctAtSecond(sec) {
 
 function getTargetWattsAtSecond(workout, sec, ftp) {
     return getBaseTargetWattsAtSecond(workout, sec, ftp);
+}
+
+// Every RELAX_BREAK_INTERVAL_SEC the rings pause for RELAX_BREAK_DURATION_SEC so riders can stretch their back
+const RELAX_BREAK_INTERVAL_SEC = 180;
+const RELAX_BREAK_DURATION_SEC = 5;
+// After a ring height change, the first ring(s) of the new level are left out to give extra climbing distance
+const LEVEL_CHANGE_GAP_SEC = 2;
+const LEVEL_CHANGE_MIN_DELTA_FTP_FRAC = 0.05;
+const LEVEL_CHANGE_MIN_DELTA_WATTS = 10;
+
+function isRelaxBreakSecond(workout, sec) {
+    if (!workout || workout.isFtpTest || sec < RELAX_BREAK_INTERVAL_SEC || sec >= workout.totalDuration) return false;
+    return Math.floor(sec) % RELAX_BREAK_INTERVAL_SEC < RELAX_BREAK_DURATION_SEC;
+}
+
+function isRelaxBreakStartSecond(workout, sec) {
+    return isRelaxBreakSecond(workout, sec) && Math.floor(sec) % RELAX_BREAK_INTERVAL_SEC === 0;
+}
+
+function isLevelChangeGapSecond(workout, sec, ftp) {
+    if (!workout || sec >= workout.totalDuration) return false;
+    const minDelta = Math.max(LEVEL_CHANGE_MIN_DELTA_WATTS, (ftp || 0) * LEVEL_CHANGE_MIN_DELTA_FTP_FRAC);
+    for (let i = 0; i < LEVEL_CHANGE_GAP_SEC; i++) {
+        const s = Math.floor(sec) - i;
+        if (s < 1) break;
+        const delta = Math.abs(getBaseTargetWattsAtSecond(workout, s, ftp) - getBaseTargetWattsAtSecond(workout, s - 1, ftp));
+        if (delta >= minDelta) return true;
+    }
+    return false;
+}
+
+function isRingFreeSecond(workout, sec, ftp) {
+    return isRelaxBreakSecond(workout, sec) || isLevelChangeGapSecond(workout, sec, ftp);
 }
 
 function getActiveSegmentAtSecond(workout, sec) {

@@ -272,13 +272,15 @@ function updateFtpTestHudUI() {
 }
 
 const DURATION_CATEGORIES = {
-    short: { label: '≤15m Short', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
-    medium: { label: '16–30m Medium', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
-    long: { label: '30m+ Long', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' }
+    '5m': { label: '5m Quick', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
+    '15m': { label: '15m Session', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
+    '30m': { label: '30m Express', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
+    ftp_test: { label: 'Ramp to Exhaustion', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' }
 };
+// Efforts shorter than this (e.g. warm-up openers) do not raise a workout's intensity category
+const INTENSITY_PEAK_MIN_SEGMENT_SEC = 15;
 
 const INTENSITY_CATEGORIES = {
-    low: { label: 'Endurance (Z1–Z2)', shortLabel: 'Endurance', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
     moderate: { label: 'Sweet Spot / Tempo', shortLabel: 'Sweet Spot', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
     threshold: { label: 'Threshold (Z4)', shortLabel: 'Threshold', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
     high: { label: 'VO2max / HIIT', shortLabel: 'VO2max / HIIT', badgeClass: 'bg-blue-500/15 text-blue-300 border-blue-500/35' },
@@ -288,26 +290,29 @@ const INTENSITY_CATEGORIES = {
 function categorizeWorkout(workout, ftpInputVal = state.ftp) {
     if (!workout) {
         return {
-            durationKey: 'short',
-            durationMeta: DURATION_CATEGORIES.short,
+            durationKey: '5m',
+            durationMeta: DURATION_CATEGORIES['5m'],
             intensityKey: 'moderate',
             intensityMeta: INTENSITY_CATEGORIES.moderate,
             intensityFactor: 0
         };
     }
     const totalSec = workout.totalDuration || 0;
-    let durationKey = 'medium';
-    if (totalSec <= 900) durationKey = 'short';
-    else if (totalSec > 1800) durationKey = 'long';
+    // Nearest of the 5m / 15m / 30m categories; FTP tests run to exhaustion and have none
+    let durationKey = '30m';
+    if (workout.isFtpTest) durationKey = 'ftp_test';
+    else if (totalSec < 600) durationKey = '5m';
+    else if (totalSec < 1350) durationKey = '15m';
 
-    const { intensityFactor, peakWatts, ftp } = computeExpectedWorkoutMetrics(workout, ftpInputVal);
-    const peakFrac = peakWatts / Math.max(50, ftp);
+    const { intensityFactor, ftp } = computeExpectedWorkoutMetrics(workout, ftpInputVal);
+    const sustainedPeakWatts = workout.segments
+        .filter((seg) => seg.duration >= INTENSITY_PEAK_MIN_SEGMENT_SEC)
+        .reduce((peak, seg) => Math.max(peak, resolveWatts(seg.startPower, ftp), resolveWatts(seg.endPower, ftp)), 0);
+    const peakFrac = sustainedPeakWatts / Math.max(50, ftp);
 
     let intensityKey = 'moderate';
     if (workout.isFtpTest) {
         intensityKey = 'ftp_test';
-    } else if (intensityFactor < 0.76 && peakFrac < 0.85) {
-        intensityKey = 'low';
     } else if (peakFrac >= 1.12 || intensityFactor >= 0.96) {
         intensityKey = 'high';
     } else if (intensityFactor >= 0.87 || peakFrac >= 0.98) {
@@ -562,6 +567,34 @@ function executeWorkoutTick() {
 
     const prevCombo = state.comboMultiplier;
     const tolW = getAccuracyToleranceWatts();
+
+    if (isRelaxBreakStartSecond(state.workout, state.elapsedSec)) {
+        spawnRelaxSplash();
+    }
+
+    // No rings to fly through (relax break / extra climb gap): no points, but the streak is kept alive
+    if (isRingFreeSecond(state.workout, state.elapsedSec, state.ftp)) {
+        const inZone = state.actualWatts > 0 && Math.abs(state.actualWatts - targetWatts) <= tolW;
+        if (inZone) state.inZoneSeconds += 1;
+        state.lastPointsAwarded = 0;
+        spawnGhostCollectedPoints();
+        state.samples.push({
+            timestampMs: Date.now(),
+            elapsedSec: state.elapsedSec,
+            targetWatts,
+            actualWatts: state.actualWatts,
+            heartRate: state.heartRate,
+            cadence: state.cadence,
+            gradientPct: state.currentGradientPct,
+            inZone,
+            isBullseye: false,
+            points: 0,
+            totalScore: state.totalScore
+        });
+        advanceWorkoutSecond();
+        return;
+    }
+
     const gateY = wattsToSkyAltitudeY(targetWatts, state.ftp, state.currentGradientPct);
     const donutRadius = getDonutRadiusForTargetWatts(targetWatts, state.ftp, state.currentGradientPct);
     const dragonClearanceY = dragon3D
@@ -634,6 +667,10 @@ function executeWorkoutTick() {
         totalScore: state.totalScore
     });
 
+    advanceWorkoutSecond();
+}
+
+function advanceWorkoutSecond() {
     state.elapsedSec += 1;
 
     if (state.elapsedSec < state.workout.totalDuration) {

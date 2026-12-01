@@ -17,7 +17,7 @@ const state = {
     avatarType: 'aero_wyvern',
     ftp: 200,
     donutVisualSizeBoost: 1.0,
-    resistanceMode: 'hilly',
+    resistanceMode: 'flat',
     currentGradientPct: 0.0,
     targetGradientPct: 0.0,
     gradientProfile: [],

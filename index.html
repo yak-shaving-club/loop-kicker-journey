@@ -1256,11 +1256,11 @@
                     <legend class="sr-only">Terrain</legend>
                     <span class="text-gray-400 font-semibold">Terrain:</span>
                     <label class="flex items-center gap-1.5 cursor-pointer">
-                        <input type="radio" name="terrainMode" value="flat" class="w-3.5 h-3.5 accent-blue-400">
+                        <input type="radio" name="terrainMode" value="flat" checked class="w-3.5 h-3.5 accent-blue-400">
                         <span class="font-bold text-blue-300">Flat</span>
                     </label>
                     <label class="flex items-center gap-1.5 cursor-pointer">
-                        <input type="radio" name="terrainMode" value="hilly" checked class="w-3.5 h-3.5 accent-blue-400">
+                        <input type="radio" name="terrainMode" value="hilly" class="w-3.5 h-3.5 accent-blue-400">
                         <span class="font-bold text-blue-300">Hilly</span>
                     </label>
                     <span id="legacyErgTerrainLabel" class="hidden font-bold text-blue-300">ERG Lock (legacy ghost)</span>
@@ -1336,15 +1336,14 @@
                         <div id="durationFilterGroup" class="flex flex-wrap items-center gap-1 bg-gray-900/90 border border-gray-800 rounded-xl p-1" role="group" aria-label="Filter by workout duration">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-1.5">Duration:</span>
                             <button type="button" data-duration-filter="all" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer">All</button>
-                            <button type="button" data-duration-filter="short" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="Up to 15 minutes">≤15m</button>
-                            <button type="button" data-duration-filter="medium" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="16 to 30 minutes">16–30m</button>
-                            <button type="button" data-duration-filter="long" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="Over 30 minutes">30m+</button>
+                            <button type="button" data-duration-filter="5m" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="About 5 minutes">5m</button>
+                            <button type="button" data-duration-filter="15m" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="About 15 minutes">15m</button>
+                            <button type="button" data-duration-filter="30m" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="30-minute express workouts">30m</button>
                         </div>
                         <!-- Intensity Filter Pills -->
                         <div id="intensityFilterGroup" class="flex flex-wrap items-center gap-1 bg-gray-900/90 border border-gray-800 rounded-xl p-1" role="group" aria-label="Filter by workout intensity">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 px-1.5">Intensity:</span>
                             <button type="button" data-intensity-filter="all" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer">All</button>
-                            <button type="button" data-intensity-filter="low" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="Recovery &amp; Aerobic Endurance (Z1–Z2)">Endurance</button>
                             <button type="button" data-intensity-filter="moderate" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="Tempo &amp; Sweet Spot (Z3–SS)">Sweet Spot</button>
                             <button type="button" data-intensity-filter="threshold" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="Lactate Threshold &amp; Over-Unders (Z4)">Threshold</button>
                             <button type="button" data-intensity-filter="high" class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition cursor-pointer" title="VO2max &amp; Anaerobic HIIT (Z5–Z6)">VO2max / HIIT</button>

@@ -3283,8 +3283,10 @@ class DragonSky3DEngine {
             (this.gates.length < 8 || this.workoutSecToWorldZ(this.nextGateWorkoutSec) > this.flightZ - 520) &&
             this.gates.length < 30
         ) {
-            const gateZ = this.workoutSecToWorldZ(this.nextGateWorkoutSec);
-            this.spawnDonutGate(gateZ, this.nextGateWorkoutSec);
+            if (!isRingFreeSecond(state.workout, this.nextGateWorkoutSec, state.ftp)) {
+                const gateZ = this.workoutSecToWorldZ(this.nextGateWorkoutSec);
+                this.spawnDonutGate(gateZ, this.nextGateWorkoutSec);
+            }
             this.nextGateWorkoutSec += 1;
         }
         this.nextGateZ = this.workoutSecToWorldZ(this.nextGateWorkoutSec);
@@ -4137,10 +4139,12 @@ class DragonSky3DEngine {
             (upcomingUnpassedCount < 8 || this.workoutSecToWorldZ(this.nextGateWorkoutSec) > this.flightZ - 520) &&
             upcomingUnpassedCount < 30
         ) {
-            const gateZ = this.workoutSecToWorldZ(this.nextGateWorkoutSec);
-            this.spawnDonutGate(gateZ, this.nextGateWorkoutSec);
+            if (!isRingFreeSecond(state.workout, this.nextGateWorkoutSec, state.ftp)) {
+                const gateZ = this.workoutSecToWorldZ(this.nextGateWorkoutSec);
+                this.spawnDonutGate(gateZ, this.nextGateWorkoutSec);
+                upcomingUnpassedCount += 1;
+            }
             this.nextGateWorkoutSec += 1;
-            upcomingUnpassedCount += 1;
         }
         this.nextGateZ = this.workoutSecToWorldZ(this.nextGateWorkoutSec);
         this.syncCourseLinePosition(this.startLine);

@@ -382,6 +382,19 @@ function spawnRingStreakSplash(ringCount, tier, bonusPts) {
     setTimeout(() => el.remove(), 2200);
 }
 
+function spawnRelaxSplash() {
+    const container = document.getElementById('floatingScoreContainer');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = 'streak-splash absolute font-black font-mono text-center select-none text-green-400 drop-shadow-[0_0_24px_rgba(34,197,94,0.95)]';
+    el.style.left = '50%';
+    el.style.top = '30%';
+    el.innerHTML = '<div class="text-4xl sm:text-6xl tracking-wider">RELAX</div>'
+        + '<div class="text-lg sm:text-2xl font-extrabold uppercase tracking-widest text-white mt-1">Stretch your back</div>';
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+}
+
 function spawnFireballCostPopup(costPts) {
     const container = document.getElementById('floatingScoreContainer');
     const el = document.createElement('div');
