@@ -17,7 +17,7 @@ No server or package installation is required. The page loads Three.js and Tailw
 2. Open `index.html` directly in Chrome or another browser that supports Web Bluetooth.
 3. Step through the setup screens and take off:
    - **Splashscreen:** Click **Start Setup** from the dragon hero screen.
-   - **1 · Pairing & Rules:** Pair Bluetooth devices (or ride without a trainer).
+   - **1 · Pairing:** Pair Bluetooth devices (or ride without a trainer).
    - **2 · Training Selection:** Pick a built-in preset from the **Fun**, **Recovery**, **Endurance**, **Tempo**, **Intervals**, or **FTP Test** tab or upload a Zwift `.zwo` file, then set your FTP, choose **Flat** or **Hilly** terrain, and preview expected **Avg** watts / **IF** / **TSS**. With `server.js`, the top scores of the selected workout category are shown per terrain below the preview, and you can optionally pick one to race it as ghost (see [Ghost rides](#ghost-battle)).
    - **3 · Avatar Selection:** Choose your 3D avatar over a live sky preview, then click **Start Flight** to trigger a 3-second pre-flight countdown (`3–2–1–GO!`) with audio cues.
    - **4 · Flight & Summary:** Fly through the target-watt donut gates and finish to view the **Workout Summary** screen (`.fit` and `.png` export; with `server.js` also **Save** of your score & ghost ride under your name).
@@ -138,7 +138,7 @@ Without this flag, devices must be paired manually after every page load. Messag
 | View | Screenshot |
 | --- | --- |
 | Splashscreen | ![Dragon splashscreen](docs/screenshots/01-start.png) |
-| Step 1 · Pairing & Rules | ![Pairing devices and flight rules](docs/screenshots/01-pairing.png) |
+| Step 1 · Pairing | ![Pairing devices](docs/screenshots/01-pairing.png) |
 | Step 2 · Training Selection | ![Training workout selection and filters](docs/screenshots/01-training.png) |
 | Step 3 · Avatar Selection | ![3D avatar selection and sky preview](docs/screenshots/01-avatar.png) |
 | Flight | ![Flight through the 3D gates](docs/screenshots/02-flight.png) |
