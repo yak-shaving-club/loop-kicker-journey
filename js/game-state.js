@@ -30,6 +30,7 @@ const state = {
     countdownRemainingSec: 0,
     countdownGoFlashUntilMs: 0,
     hasStartedSession: false,
+    flightPairingOnly: false,
     forceShowSetupDuringTraining: false,
     elapsedSec: 0,
     startTimeMs: null,

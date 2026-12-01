@@ -36,9 +36,17 @@ function updateHeaderAndSetupVisibility() {
         wizardBar.classList.toggle('hidden', !showWizard);
     }
 
+    const pairingOnly = current === 'pairing' && state.flightPairingOnly;
+    document.getElementById('wizardStepNav').classList.toggle('hidden', pairingOnly);
+    document.getElementById('pairingPageHeader').classList.toggle('hidden', pairingOnly);
+    document.getElementById('pairingGameplayConfig').classList.toggle('hidden', pairingOnly);
+    document.getElementById('pairingStepFooter').classList.toggle('hidden', pairingOnly);
+    const pairingGroup = document.getElementById('blePairingButtonsGroup');
+    pairingGroup.classList.toggle('lg:col-span-7', !pairingOnly);
+    pairingGroup.classList.toggle('lg:col-span-12', pairingOnly);
     const returnBtn = document.getElementById('wizardReturnToGameBtn');
     if (returnBtn) {
-        returnBtn.classList.toggle('hidden', !state.hasStartedSession);
+        returnBtn.classList.toggle('hidden', !state.hasStartedSession && !pairingOnly);
     }
 
     document.querySelectorAll('[data-step-nav]').forEach((btn) => {
@@ -58,6 +66,7 @@ function setScreen(screenName) {
     if (target !== 'game' && state.isCountdownActive) {
         pauseFlight();
     }
+    if (target !== 'pairing') state.flightPairingOnly = false;
     state.currentScreen = target;
     state.steerLeftPressed = false;
     state.steerRightPressed = false;

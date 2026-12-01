@@ -973,6 +973,11 @@ if (compactFinishWorkoutBtnEl) {
 }
 
 // Screen Wizard Navigation Event Listeners
+document.getElementById('flightSetupBtn').addEventListener('click', () => {
+    pauseFlight();
+    state.flightPairingOnly = true;
+    setScreen('pairing');
+});
 document.getElementById('splashStartBtn').addEventListener('click', () => {
     soundEngine.init();
     setScreen('pairing');
