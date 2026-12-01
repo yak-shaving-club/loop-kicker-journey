@@ -494,7 +494,11 @@ let rideLeaderboardToken = 0;
 // Score & ghost saving needs server.js; every ride can be saved, also one ended early with End Race
 function prepareRideSaveForm() {
     const form = document.getElementById('summaryRideSaveSection');
-    const canSave = /^https?:$/.test(window.location.protocol);
+    const isServer = /^https?:$/.test(window.location.protocol);
+    // Uploaded .zwo workouts are never sent to the server, so they cannot become public
+    const isPresetWorkout = Boolean(state.selectedPresetKey && PRESET_WORKOUTS[state.selectedPresetKey] === state.workoutXml);
+    const canSave = isServer && isPresetWorkout;
+    document.getElementById('summaryCustomWorkoutNotice').classList.toggle('hidden', !isServer || isPresetWorkout);
     form.classList.toggle('hidden', !canSave);
     form.classList.toggle('flex', canSave);
     rideLeaderboardToken += 1;

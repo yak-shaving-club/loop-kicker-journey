@@ -1,6 +1,8 @@
 const { createServer } = require('node:http');
+const { readFileSync } = require('node:fs');
 const { readFile, readdir, stat, writeFile, rename, mkdir } = require('node:fs/promises');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 8000);
@@ -15,6 +17,18 @@ const GHOST_FILE_VERSION = 2;
 const GHOST_MAX_SECONDS = 6 * 3600;
 const RESISTANCE_MODES = new Set(['flat', 'hilly', 'erg']);
 const WORKOUT_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
+
+// Only rides of built-in workouts are saved, so uploaded .zwo workouts never become public
+function loadPresetWorkouts() {
+    const context = vm.createContext({});
+    vm.runInContext(readFileSync(path.join(ROOT, 'js/workouts.js'), 'utf8'), context);
+    return vm.runInContext('PRESET_WORKOUTS', context);
+}
+const PRESET_WORKOUTS = loadPresetWorkouts();
+
+function isPresetWorkout(workoutKey, workoutXml) {
+    return Object.hasOwn(PRESET_WORKOUTS, workoutKey) && PRESET_WORKOUTS[workoutKey] === workoutXml;
+}
 
 function normalizeResistanceMode(mode) {
     if (mode === 'erg') return 'erg';
@@ -126,6 +140,7 @@ function parseGhostRideUpload(body) {
     if (!data || data.format !== GHOST_FILE_FORMAT || data.version !== GHOST_FILE_VERSION
         || typeof data.workoutXml !== 'string' || !data.workoutXml.trim()
         || typeof data.workoutKey !== 'string' || !WORKOUT_KEY_PATTERN.test(data.workoutKey)
+        || !isPresetWorkout(data.workoutKey, data.workoutXml)
         || !resistanceMode
         || !Number.isFinite(data.finalScore) || Math.abs(data.finalScore) > 1e9
         || !Array.isArray(data.samples) || data.samples.length === 0 || data.samples.length > GHOST_MAX_SECONDS
