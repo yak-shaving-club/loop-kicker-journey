@@ -1180,6 +1180,16 @@
                             </button>
                         </div>
                     </div>
+
+                    <label for="noSteeringDeviceCheckbox"
+                           class="mt-3 flex items-start gap-2.5 bg-gray-950/80 border border-gray-800 rounded-xl p-2.5 cursor-pointer select-none">
+                        <input id="noSteeringDeviceCheckbox" type="checkbox"
+                               class="mt-0.5 w-4 h-4 accent-blue-500 cursor-pointer shrink-0">
+                        <span>
+                            <span class="block text-xs font-bold text-gray-100">I have no steering device</span>
+                            <span class="block text-[11px] text-gray-400">Auto-aim left/right into the rings (e.g. FTMS trainer only). Up/down is still controlled by your watts.</span>
+                        </span>
+                    </label>
                 </div>
             </div>
 
@@ -1599,7 +1609,7 @@
 
                 <!-- Ghost Ride Comparison Row (visible only while a ghost is loaded) -->
                 <div id="ghostHudRow" class="hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-blue-400/25 text-blue-200" title="Your points compared with the loaded ghost ride">
-                    <span class="text-[10px] sm:text-[11px] uppercase tracking-wider font-extrabold text-blue-300">Ghost <span class="font-mono normal-case tracking-normal text-blue-300/80"><span id="ghostWattsDisplay">0</span> W</span></span>
+                    <span class="text-[10px] sm:text-[11px] uppercase tracking-wider font-extrabold text-blue-300">Ghost <span id="ghostAutoSteerBadge" class="hidden normal-case tracking-normal" title="This ghost was flown with auto-steer (no steering device)">🤖</span> <span class="font-mono normal-case tracking-normal text-blue-300/80"><span id="ghostWattsDisplay">0</span> W</span></span>
                     <span id="ghostScoreDeltaDisplay" class="px-2 py-0.5 rounded-lg border text-xs sm:text-sm font-black tabular-nums whitespace-nowrap bg-gray-500/15 border-gray-400/40 text-gray-200">Tied</span>
                 </div>
 

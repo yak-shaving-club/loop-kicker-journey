@@ -574,6 +574,17 @@ function handleSoundToggle() {
     if (el) el.addEventListener('click', handleSoundToggle);
 });
 
+function applyAutoSteer(enabled, persist = true) {
+    state.autoSteer = enabled;
+    if (persist) localStorage.setItem('loop_kicker_journey_auto_steer', String(enabled));
+    const checkbox = document.getElementById('noSteeringDeviceCheckbox');
+    if (checkbox) checkbox.checked = enabled;
+}
+
+document.getElementById('noSteeringDeviceCheckbox').addEventListener('change', (e) => {
+    applyAutoSteer(e.target.checked);
+});
+
 function applyMusicEnabled(enabled, persist = true) {
     if (persist) localStorage.setItem('loop_kicker_journey_music_enabled', String(enabled));
     const active = enabled && soundEngine.enabled;
@@ -1062,6 +1073,7 @@ document.getElementById('summaryFlyAgainBtn').addEventListener('click', () => {
     }
     syncSoundButtonsUI();
     applyMusicEnabled(localStorage.getItem('loop_kicker_journey_music_enabled') !== 'false');
+    applyAutoSteer(localStorage.getItem('loop_kicker_journey_auto_steer') === 'true', false);
     loadWorkoutFromXml(PRESET_WORKOUTS.kickr_arcade, 'kickr_arcade');
     setSimMode(true);
     setScreen('splash');

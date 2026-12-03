@@ -63,6 +63,8 @@ const state = {
     bleSteerAngleDeg: 0.0,
     phoneSteerInput: 0.0,
     phoneSteerAngleDeg: 0.0,
+    autoSteer: false, // "I have no steering device": auto-aim left/right into the rings
+    rideUsedAutoSteer: false,
     dragonSteerOffsetX: 0.0,
     dragonHeadingAngle: 0.0,
     dragonWorldX: 0.0,
@@ -721,6 +723,7 @@ const GHOST_LEAD_SECONDS = 1;
 const DRAGON_STEER_SPEED_X = 20.0;
 const DRAGON_HEADING_TURN_RATE = 1.15; // radians/sec yaw rate when steering left/right like a plane
 const DRAGON_MAX_HEADING_ANGLE = 0.72; // max heading angle (~41 degrees)
+const DRAGON_AUTO_STEER_TIME_CONSTANT = 0.6; // seconds for auto-steer to close a lateral offset to the ring line
 const DRAGON_VERTICAL_SPRING = 10.5; // spring stiffness for smooth vertical (up/down) altitude inertia
 const DRAGON_VERTICAL_DAMPING = 6.5; // critical damping (~2*sqrt(k)) so up/down flight is smooth without overshoot
 const DRAGON_MAX_VERTICAL_SPEED = 28.0; // max vertical climb/descent speed in world units/sec

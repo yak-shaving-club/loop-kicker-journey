@@ -3194,9 +3194,17 @@ class DragonSky3DEngine {
 
         const keyboardSteerInput = (state.steerRightPressed ? 1 : 0) - (state.steerLeftPressed ? 1 : 0);
         const mouseSteerInput = state.mouseSteerInput || 0;
-        const sensorSteerInput = bleSteeringSensor.connected
+        const useAutoSteer = Boolean(state.autoSteer) && keyboardSteerInput === 0 && mouseSteerInput === 0;
+        let sensorSteerInput = bleSteeringSensor.connected
             ? (state.bleSteerInput || 0)
             : (phoneSteeringSensor.connected ? (state.phoneSteerInput || 0) : 0);
+        if (useAutoSteer) {
+            // Rings sit on the canyon centerline: steer the lateral offset back to it (left/right only)
+            const lateralOffsetX = this.dragonWorldX - currentCourseX;
+            const desiredLateralVelX = -lateralOffsetX / DRAGON_AUTO_STEER_TIME_CONSTANT;
+            const maxLateralVelX = Math.max(14.0, forwardSpeed) * Math.sin(DRAGON_MAX_HEADING_ANGLE);
+            sensorSteerInput = Math.abs(lateralOffsetX) < 0.01 ? 0 : desiredLateralVelX / maxLateralVelX;
+        }
         const rawSteerInput = keyboardSteerInput !== 0
             ? keyboardSteerInput
             : (mouseSteerInput !== 0 ? mouseSteerInput : sensorSteerInput);
@@ -3226,7 +3234,8 @@ class DragonSky3DEngine {
             }
         }
 
-        const useDirectPhoneHeading = phoneSteeringSensor.connected && !bleSteeringSensor.connected && keyboardSteerInput === 0 && mouseSteerInput === 0;
+        const useDirectPhoneHeading = useAutoSteer
+            || (phoneSteeringSensor.connected && !bleSteeringSensor.connected && keyboardSteerInput === 0 && mouseSteerInput === 0);
         const minHeading = canyonTangentHeading - DRAGON_MAX_HEADING_ANGLE;
         const maxHeading = canyonTangentHeading + DRAGON_MAX_HEADING_ANGLE;
 

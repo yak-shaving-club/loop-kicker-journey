@@ -20,6 +20,7 @@ function buildGhostRideFile() {
         ftp: state.ftp,
         resistanceMode: state.resistanceMode,
         avatarType: state.avatarType,
+        autoSteer: Boolean(state.rideUsedAutoSteer),
         finalScore: Math.round(state.totalScore),
         // Per recorded second: [workoutSecond, watts, cumulativeScore]
         samples: state.samples.map((s) => [
@@ -96,6 +97,7 @@ function parseGhostRideFile(text) {
         gradientProfile,
         ftp,
         avatarType,
+        autoSteer: data.autoSteer === true,
         recordedAt: typeof data.recordedAt === 'string' ? data.recordedAt : null,
         workoutXml: data.workoutXml,
         watts,
@@ -135,6 +137,7 @@ function updateGhostUI() {
     document.getElementById('clearGhostBtn').classList.toggle('hidden', !hasGhost);
     hudRow.classList.toggle('hidden', !hasGhost);
     hudRow.classList.toggle('flex', hasGhost);
+    document.getElementById('ghostAutoSteerBadge').classList.toggle('hidden', !(hasGhost && state.ghost.autoSteer));
     updateAvatarReadySummaryUI();
     updateGhostHud();
     syncResistanceModeLock();
@@ -244,6 +247,7 @@ function loadGhostRideFromText(text, fileName = null) {
 const GHOST_RIDES_API_URL = 'api/ghostrides';
 const GHOST_MODE_LABELS = { flat: 'Flat', hilly: 'Hilly', erg: 'ERG Lock (legacy)' };
 const GHOST_MODE_ORDER = ['flat', 'hilly', 'erg'];
+const AUTO_STEER_LABEL = '🤖 Auto-Steer';
 const GHOST_LEADERBOARD_SIZE = 3;
 const GHOST_RANK_MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -270,7 +274,8 @@ async function fetchGhostRideList() {
         finalScore: score.score,
         durationSec: score.durationSec,
         ftp: score.ftp,
-        resistanceMode: score.resistanceMode
+        resistanceMode: score.resistanceMode,
+        autoSteer: score.autoSteer === true
     })));
 }
 
@@ -342,23 +347,31 @@ function matchesGhostWorkoutFilters(ride) {
     return categorizeWorkout(workout, state.ftp).key === state.workoutCategory;
 }
 
-// Best GHOST_LEADERBOARD_SIZE matching rides per terrain mode
+// Best GHOST_LEADERBOARD_SIZE matching rides per terrain mode; auto-steered rides are ranked separately
 function buildWorkoutGhostLeaderboards(rides) {
     const groups = new Map();
     rides.filter((ride) => Number.isFinite(ride.finalScore) && matchesGhostWorkoutFilters(ride)).forEach((ride) => {
         const mode = normalizeResistanceMode(ride.resistanceMode) || ride.resistanceMode || '';
-        if (!groups.has(mode)) groups.set(mode, []);
-        groups.get(mode).push(ride);
+        const autoSteer = ride.autoSteer === true;
+        const groupKey = `${mode}|${autoSteer}`;
+        if (!groups.has(groupKey)) groups.set(groupKey, { resistanceMode: mode, autoSteer, rides: [] });
+        groups.get(groupKey).rides.push(ride);
     });
     const modeRank = (mode) => (GHOST_MODE_ORDER.includes(mode) ? GHOST_MODE_ORDER.indexOf(mode) : GHOST_MODE_ORDER.length);
-    return [...groups.entries()]
-        .map(([resistanceMode, modeRides]) => ({
+    return [...groups.values()]
+        .map(({ resistanceMode, autoSteer, rides: modeRides }) => ({
             resistanceMode,
+            autoSteer,
             rides: modeRides
                 .sort((a, b) => b.finalScore - a.finalScore || String(a.recordedAt || '').localeCompare(String(b.recordedAt || '')))
                 .slice(0, GHOST_LEADERBOARD_SIZE)
         }))
-        .sort((a, b) => modeRank(a.resistanceMode) - modeRank(b.resistanceMode));
+        .sort((a, b) => modeRank(a.resistanceMode) - modeRank(b.resistanceMode) || Number(a.autoSteer) - Number(b.autoSteer));
+}
+
+function getLeaderboardLabel(resistanceMode, autoSteer) {
+    const modeLabel = GHOST_MODE_LABELS[resistanceMode] || resistanceMode || 'Unknown Mode';
+    return autoSteer ? `${modeLabel} · ${AUTO_STEER_LABEL}` : modeLabel;
 }
 
 function describeGhostRide(ride) {
@@ -452,7 +465,8 @@ async function renderWorkoutGhostRides(forceReload = false) {
         groupEl.className = 'flex flex-col gap-1.5';
         const modeEl = document.createElement('span');
         modeEl.className = 'self-start text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/40 text-blue-300';
-        modeEl.textContent = GHOST_MODE_LABELS[group.resistanceMode] || group.resistanceMode || 'Unknown Mode';
+        modeEl.textContent = getLeaderboardLabel(group.resistanceMode, group.autoSteer);
+        if (group.autoSteer) modeEl.title = 'Rides flown with "I have no steering device" (auto-aim) are ranked separately';
         groupEl.appendChild(modeEl);
         group.rides.forEach((ride, idx) => groupEl.appendChild(createWorkoutGhostRideButton(ride, idx)));
         listEl.appendChild(groupEl);
@@ -518,7 +532,12 @@ async function loadProvisionalLeaderboardRank() {
     const token = rideLeaderboardToken;
     const score = Math.round(state.totalScore);
     renderLeaderboardRank({ rank: null, total: null, top: [], saved: false });
-    const params = new URLSearchParams({ workoutKey: getWorkoutKey(), resistanceMode: state.resistanceMode, score: String(score) });
+    const params = new URLSearchParams({
+        workoutKey: getWorkoutKey(),
+        resistanceMode: state.resistanceMode,
+        autoSteer: String(Boolean(state.rideUsedAutoSteer)),
+        score: String(score)
+    });
     try {
         const res = await fetch(`${RIDE_SCORES_API_URL}?${params}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -531,7 +550,7 @@ async function loadProvisionalLeaderboardRank() {
 }
 
 function renderLeaderboardRank({ rank, total, top, saved, ownEntry = null }) {
-    const modeLabel = GHOST_MODE_LABELS[state.resistanceMode] || state.resistanceMode;
+    const modeLabel = getLeaderboardLabel(state.resistanceMode, Boolean(state.rideUsedAutoSteer));
     document.getElementById('summaryLeaderboardLabel').textContent = saved ? 'Saved · Your Rank' : 'Your Rank · not saved yet';
     document.getElementById('summaryLeaderboardMedal').textContent = (rank && GHOST_RANK_MEDALS[rank - 1]) || '🏁';
     document.getElementById('summaryLeaderboardRankValue').textContent = rank ? `Rank #${rank} of ${total}` : 'Rank #–';

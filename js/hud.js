@@ -517,6 +517,8 @@ function executeWorkoutTick() {
         state.ftpTestZeroPedalSeconds = 0;
     }
 
+    // A ride counts as auto-steered (separate leaderboard) if auto-steer was on for any scored second
+    if (state.autoSteer) state.rideUsedAutoSteer = true;
     const prevCombo = state.comboMultiplier;
     const tolW = getAccuracyToleranceWatts();
 
@@ -808,6 +810,7 @@ function resetWorkoutSession() {
     state.dragonHeadingAngle = 0;
     state.dragonWorldX = getSimulatedTurnOffsetX(0);
     state.samples = [];
+    state.rideUsedAutoSteer = false;
     state.ftpTestPedalingStarted = false;
     state.ftpTestZeroPedalSeconds = 0;
     state.ftpTestAutoStopped = false;

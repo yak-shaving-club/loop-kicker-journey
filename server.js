@@ -98,7 +98,8 @@ async function listGhostRides() {
                 ftp: Number.isFinite(data.ftp) ? data.ftp : null,
                 accuracyToleranceWatts: Number.isFinite(data.accuracyToleranceWatts) ? data.accuracyToleranceWatts : null,
                 resistanceMode: normalizeResistanceMode(data.resistanceMode),
-                avatarType: typeof data.avatarType === 'string' ? data.avatarType : null
+                avatarType: typeof data.avatarType === 'string' ? data.avatarType : null,
+                autoSteer: data.autoSteer === true
             });
         } catch {
             // Skip files that are not valid JSON
@@ -150,13 +151,15 @@ function parseGhostRideUpload(body) {
     const riderName = sanitizeRiderName(typeof data.riderName === 'string' ? data.riderName : '');
     if (!riderName) return null;
     const lastSample = data.samples[data.samples.length - 1];
+    const autoSteer = data.autoSteer === true;
     return {
-        data: { ...data, riderName, resistanceMode },
+        data: { ...data, riderName, resistanceMode, autoSteer },
         entry: {
             riderName,
             workoutKey: data.workoutKey.toLowerCase(),
             workoutName: (typeof data.workoutName === 'string' ? data.workoutName : '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80) || 'Ghost Ride',
             resistanceMode,
+            autoSteer,
             score: Math.round(data.finalScore),
             durationSec: Math.max(0, Math.round(lastSample[0]) + 1),
             ftp: Number.isInteger(data.ftp) ? data.ftp : null,
@@ -171,8 +174,10 @@ function compareRideScores(a, b) {
     return b.score - a.score || String(a.date).localeCompare(String(b.date));
 }
 
-function isSameRideCategory(entry, workoutKey, resistanceMode) {
-    return entry.workoutKey === workoutKey && normalizeResistanceMode(entry.resistanceMode) === resistanceMode;
+// Auto-steered rides ("I have no steering device") form their own leaderboard
+function isSameRideCategory(entry, workoutKey, resistanceMode, autoSteer) {
+    return entry.workoutKey === workoutKey && normalizeResistanceMode(entry.resistanceMode) === resistanceMode
+        && (entry.autoSteer === true) === autoSteer;
 }
 
 async function getFreeGhostFileName(baseName) {
@@ -213,7 +218,7 @@ async function saveGhostRide(request, response) {
         scores.push(entry);
         scores.sort(compareRideScores);
         await writeFileAtomic(RIDE_SCORES_FILE, JSON.stringify(scores, null, 2));
-        const category = scores.filter((s) => isSameRideCategory(s, entry.workoutKey, entry.resistanceMode));
+        const category = scores.filter((s) => isSameRideCategory(s, entry.workoutKey, entry.resistanceMode, entry.autoSteer));
         return { rank: category.indexOf(entry) + 1, total: category.length, top: category.slice(0, RIDE_SCORES_TOP_COUNT), entry };
     });
     rideSaveQueue = result.catch(() => {});
@@ -232,8 +237,9 @@ async function handleRideScoresApi(request, response, url) {
         sendJson(response, 400, { error: 'workoutKey and resistanceMode are required.' });
         return;
     }
+    const autoSteer = url.searchParams.get('autoSteer') === 'true';
     const category = (await readJsonArrayFile(RIDE_SCORES_FILE))
-        .filter((s) => isSameRideCategory(s, workoutKey, resistanceMode))
+        .filter((s) => isSameRideCategory(s, workoutKey, resistanceMode, autoSteer))
         .sort(compareRideScores);
     const result = { total: category.length, top: category.slice(0, RIDE_SCORES_TOP_COUNT) };
     // Rank a new ride with this score would get (equal scores rank behind earlier rides)
@@ -269,6 +275,7 @@ async function handleGhostRidesApi(request, response, pathname) {
                     && ghost.finalScore === score.score
                     && ghost.durationSec === score.durationSec
                     && ghost.ftp === score.ftp
+                    && ghost.autoSteer === (score.autoSteer === true)
                     && Number.isFinite(Date.parse(ghost.recordedAt))
                     && Math.abs(Date.parse(score.date) - Date.parse(ghost.recordedAt) - score.durationSec * 1000) <= 2000);
                 if (candidates.length === 1) ride = candidates[0];

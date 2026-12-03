@@ -8,7 +8,7 @@ const engineSource = readFileSync(join(__dirname, '../js/dragon-sky-3d.js'), 'ut
 const stateSource = readFileSync(join(__dirname, '../js/game-state.js'), 'utf8');
 const profiles = engineSource.match(/const AVATAR_STEERING_PROFILES = \{[\s\S]*?\n\};/)[0];
 const constants = ['DRAGON_HEADING_TURN_RATE', 'DRAGON_MAX_HEADING_ANGLE', 'DRAGON_STEER_INERTIA_ACCEL',
-    'DRAGON_STEER_INERTIA_DAMPING', 'DRAGON_LATERAL_VELOCITY_SMOOTHING']
+    'DRAGON_STEER_INERTIA_DAMPING', 'DRAGON_LATERAL_VELOCITY_SMOOTHING', 'DRAGON_AUTO_STEER_TIME_CONSTANT']
     .map((name) => stateSource.match(new RegExp(`const ${name} = [^;]+;`))[0]).join('\n');
 const start = engineSource.indexOf('        const keyboardSteerInput =');
 const end = engineSource.indexOf('        const canyonClamped =', start);
@@ -19,7 +19,7 @@ function createSimulation(avatarType, phone = false) {
     const state = { avatarType, steerLeftPressed: false, steerRightPressed: !phone, mouseSteerInput: 0, phoneSteerInput: 0.5 };
     const context = vm.createContext({ state, bleSteeringSensor: { connected: false }, phoneSteeringSensor: { connected: phone } });
     vm.runInContext(`${constants}\n${profiles}\nfunction step(dt, isMovingForward) {
-        const canyonTangentHeading = 0, canyonDeltaX = 0, forwardSpeed = 68;
+        const canyonTangentHeading = 0, canyonDeltaX = 0, currentCourseX = 0, forwardSpeed = 68;
         ${steeringCode}
     }`, context);
     const ship = { wallContactSide: 0, dragonHeadingAngle: 0, dragonHeadingVelocity: 0, dragonLateralVelocityX: 0, dragonWorldX: 0 };
@@ -75,5 +75,23 @@ test('all avatars stop steering into a canyon wall but can turn away', () => {
         for (let i = 0; i < 8; i++) simulation.step();
         assert.ok(simulation.ship.dragonHeadingAngle > 0);
         assert.ok(simulation.ship.dragonLateralVelocityX > 0);
+    }
+});
+
+test('auto-steer (no steering device) flies every avatar back onto the ring line and ignores sensors', () => {
+    for (const type of ['aero_wyvern', 'paramotor', 'fuchur', 'et_bike', 'delorean', 'mars_ufo']) {
+        for (const startX of [-12, 12]) {
+            const simulation = createSimulation(type, true);
+            simulation.state.steerRightPressed = false;
+            simulation.state.autoSteer = true;
+            simulation.ship.dragonWorldX = startX;
+            let maxOvershoot = 0;
+            for (let i = 0; i < 240; i++) {
+                simulation.step();
+                maxOvershoot = Math.max(maxOvershoot, -Math.sign(startX) * simulation.ship.dragonWorldX);
+            }
+            assert.ok(Math.abs(simulation.ship.dragonWorldX) < 0.5, `${type} converges to the ring line`);
+            assert.ok(maxOvershoot < 2, `${type} does not overshoot far past the ring line`);
+        }
     }
 });
