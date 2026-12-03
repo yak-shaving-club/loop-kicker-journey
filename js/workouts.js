@@ -770,7 +770,7 @@ function getTargetWattsAtSecond(workout, sec, ftp) {
 
 // Every RELAX_BREAK_INTERVAL_SEC the rings pause for RELAX_BREAK_DURATION_SEC so riders can stretch their back
 const RELAX_BREAK_INTERVAL_SEC = 180;
-const RELAX_BREAK_DURATION_SEC = 5;
+const RELAX_BREAK_DURATION_SEC = 7;
 // After a ring height change, the first ring(s) of the new level are left out to give extra climbing distance
 const LEVEL_CHANGE_GAP_SEC = 2;
 const LEVEL_CHANGE_MIN_DELTA_FTP_FRAC = 0.05;
