@@ -22,6 +22,8 @@ function buildGhostRideFile() {
         avatarType: state.avatarType,
         autoSteer: Boolean(state.rideUsedAutoSteer),
         finalScore: Math.round(state.totalScore),
+        maxStreakSeconds: state.maxStreakSeconds || 0,
+        birdsHitCount: state.birdsHitCount || 0,
         // Per recorded second: [workoutSecond, watts, cumulativeScore]
         samples: state.samples.map((s) => [
             s.elapsedSec,
@@ -103,7 +105,9 @@ function parseGhostRideFile(text) {
         watts,
         score,
         lastSec,
-        finalScore: score[lastSec]
+        finalScore: score[lastSec],
+        maxStreakSeconds: Number.isInteger(data.maxStreakSeconds) && data.maxStreakSeconds >= 0 ? data.maxStreakSeconds : 0,
+        birdsHitCount: Number.isInteger(data.birdsHitCount) && data.birdsHitCount >= 0 ? data.birdsHitCount : 0
     };
 }
 
@@ -275,7 +279,9 @@ async function fetchGhostRideList() {
         durationSec: score.durationSec,
         ftp: score.ftp,
         resistanceMode: score.resistanceMode,
-        autoSteer: score.autoSteer === true
+        autoSteer: score.autoSteer === true,
+        maxStreakSeconds: score.maxStreakSeconds || 0,
+        birdsHitCount: score.birdsHitCount || 0
     })));
 }
 
@@ -414,7 +420,15 @@ function createWorkoutGhostRideButton(ride, idx) {
     riderEl.textContent = ride.riderName || 'Unknown rider';
     const detailEl = document.createElement('div');
     detailEl.className = 'text-[10px] text-gray-400 truncate';
-    detailEl.textContent = `${describeGhostRide(ride)}${ride.file ? '' : ' · Ghost unavailable'}`;
+    
+    const detailParts = [
+        describeGhostRide(ride),
+        ride.maxStreakSeconds ? `🔥${ride.maxStreakSeconds}s` : '',
+        ride.birdsHitCount ? `🦅${ride.birdsHitCount}` : '',
+        ride.file ? '' : 'Ghost unavailable'
+    ].filter(Boolean).join(' · ');
+    
+    detailEl.textContent = detailParts;
     textEl.append(riderEl, detailEl);
 
     const scoreEl = document.createElement('div');
@@ -555,8 +569,15 @@ function renderLeaderboardRank({ rank, total, top, saved, ownEntry = null }) {
     document.getElementById('summaryLeaderboardMedal').textContent = (rank && GHOST_RANK_MEDALS[rank - 1]) || '🏁';
     document.getElementById('summaryLeaderboardRankValue').textContent = rank ? `Rank #${rank} of ${total}` : 'Rank #–';
     document.getElementById('summaryLeaderboardScore').textContent = `${formatSwissNumber(Math.round(state.totalScore))} pts`;
-    document.getElementById('summaryLeaderboardRankDetail').textContent =
-        `${ownEntry ? `${ownEntry.riderName} · ` : ''}${state.workout.name} · ${modeLabel}`;
+    
+    const details = [
+        ownEntry ? `${ownEntry.riderName}` : '',
+        state.workout.name,
+        modeLabel,
+        `🔥 ${state.maxStreakSeconds || 0}s`,
+        `🦅 ${state.birdsHitCount || 0}`
+    ].filter(Boolean).join(' · ');
+    document.getElementById('summaryLeaderboardRankDetail').textContent = details;
 
     const listEl = document.getElementById('summaryLeaderboardTop');
     listEl.replaceChildren();
@@ -569,10 +590,17 @@ function renderLeaderboardRank({ rank, total, top, saved, ownEntry = null }) {
         const nameEl = document.createElement('span');
         nameEl.className = 'flex-1 min-w-0 truncate';
         nameEl.textContent = entry.riderName || 'Unknown rider';
+        
+        const detailsEl = document.createElement('span');
+        detailsEl.className = 'shrink-0 text-xs text-gray-400 ml-1';
+        const streakText = entry.maxStreakSeconds ? `🔥${entry.maxStreakSeconds}s` : '';
+        const birdText = entry.birdsHitCount ? `🦅${entry.birdsHitCount}` : '';
+        detailsEl.textContent = [streakText, birdText].filter(Boolean).join(' ');
+        
         const scoreEl = document.createElement('span');
         scoreEl.className = 'font-mono font-bold';
         scoreEl.textContent = formatSwissNumber(entry.score);
-        itemEl.append(medalEl, nameEl, scoreEl);
+        itemEl.append(medalEl, nameEl, detailsEl, scoreEl);
         listEl.appendChild(itemEl);
     });
     if (top.length === 0 && rank) listEl.textContent = 'No rides yet — be the first!';

@@ -99,7 +99,9 @@ async function listGhostRides() {
                 accuracyToleranceWatts: Number.isFinite(data.accuracyToleranceWatts) ? data.accuracyToleranceWatts : null,
                 resistanceMode: normalizeResistanceMode(data.resistanceMode),
                 avatarType: typeof data.avatarType === 'string' ? data.avatarType : null,
-                autoSteer: data.autoSteer === true
+                autoSteer: data.autoSteer === true,
+                maxStreakSeconds: Number.isInteger(data.maxStreakSeconds) && data.maxStreakSeconds >= 0 ? data.maxStreakSeconds : 0,
+                birdsHitCount: Number.isInteger(data.birdsHitCount) && data.birdsHitCount >= 0 ? data.birdsHitCount : 0
             });
         } catch {
             // Skip files that are not valid JSON
@@ -163,6 +165,8 @@ function parseGhostRideUpload(body) {
             score: Math.round(data.finalScore),
             durationSec: Math.max(0, Math.round(lastSample[0]) + 1),
             ftp: Number.isInteger(data.ftp) ? data.ftp : null,
+            maxStreakSeconds: Number.isInteger(data.maxStreakSeconds) && data.maxStreakSeconds >= 0 ? data.maxStreakSeconds : 0,
+            birdsHitCount: Number.isInteger(data.birdsHitCount) && data.birdsHitCount >= 0 ? data.birdsHitCount : 0,
             date: new Date().toISOString(),
             ghostFile: null
         }
