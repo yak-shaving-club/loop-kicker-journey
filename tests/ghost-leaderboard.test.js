@@ -75,3 +75,26 @@ test('auto-steered rides get their own leaderboard per terrain', () => {
         { mode: 'hilly', autoSteer: true, scores: [500] }
     ]);
 });
+
+test('ghost flight tracks are validated and replayed smoothly between recorded poses', () => {
+    const state = {};
+    const context = vm.createContext({ state, console, GHOST_TRACK_HZ: 4, normalizeResistanceMode: (mode) => mode });
+    vm.runInContext(readFileSync(join(__dirname, '../js/ghost-rides.js'), 'utf8'), context);
+    const parse = vm.runInContext('parseGhostRideFile', context);
+    const poseAt = vm.runInContext('getGhostFlightPoseAtTime', context);
+    const wattsAt = vm.runInContext('getGhostRideWattsAtTime', context);
+    const ghostFile = (flightTrack) => JSON.stringify({
+        format: 'loop-kicker-journey-ghost', version: 2, workoutXml: '<workout/>', resistanceMode: 'flat',
+        samples: [[0, 100, 0], [1, 200, 10]], flightTrack
+    });
+    const rows = [0, 1, 2, 3].map((i) => [i, 2 * i, 0, 0.1 * i, 0]);
+
+    assert.equal(parse(ghostFile({ hz: 4, rows: [[1, 2, 'x', 0, 0]] })).flightTrack, null);
+    assert.equal(parse(ghostFile({ hz: 2, rows })).flightTrack, null);
+
+    state.ghost = parse(ghostFile({ hz: 4, rows: [...rows, null] }));
+    assert.deepEqual({ ...poseAt(0.25) }, { offsetX: 1, clearanceY: 2, headingRel: 0, roll: 0.1, pitch: 0 });
+    assert.equal(poseAt(0.375).offsetX, 1.5);
+    assert.equal(poseAt(1), null);
+    assert.equal(wattsAt(0.5), 150);
+});

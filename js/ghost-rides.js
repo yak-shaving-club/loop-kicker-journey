@@ -33,8 +33,20 @@ function buildGhostRideFile() {
         // Per workout second: [currentGradePct, targetGradePct] of the random downwind/upwind course
         ...(GHOST_WIND_COURSE_MODES.has(state.resistanceMode) && state.gradientProfile.length > 0
             ? { windProfile: state.gradientProfile.map((p) => [p.current, p.target]) }
+            : {}),
+        // GHOST_TRACK_HZ flight poses per workout second (null where none was recorded) so the ghost replays the real flight
+        ...(state.flightTrack.length > 0
+            ? { flightTrack: { hz: GHOST_TRACK_HZ, rows: Array.from(state.flightTrack, (row) => row || null) } }
             : {})
     };
+}
+
+function parseGhostFlightTrack(track) {
+    if (!track || track.hz !== GHOST_TRACK_HZ || !Array.isArray(track.rows) || track.rows.length === 0
+        || track.rows.length > (GHOST_MAX_SECONDS + 1) * GHOST_TRACK_HZ) return null;
+    const valid = track.rows.every((row) => row === null || (Array.isArray(row) && row.length >= 5
+        && row.slice(0, 5).every((v) => Number.isFinite(v) && Math.abs(v) <= 1000)));
+    return valid ? track.rows.map((row) => (row ? row.slice(0, 5) : null)) : null;
 }
 
 function parseGhostWindProfile(rows) {
@@ -97,6 +109,7 @@ function parseGhostRideFile(text) {
         name: String(data.workoutName || 'Ghost Ride').slice(0, 80),
         resistanceMode,
         gradientProfile,
+        flightTrack: parseGhostFlightTrack(data.flightTrack),
         ftp,
         avatarType,
         autoSteer: data.autoSteer === true,
@@ -123,6 +136,38 @@ function getGhostRideWattsAtSecond(sec) {
     const ghost = state.ghost;
     if (!ghost || sec < 0 || sec > ghost.lastSec) return 0;
     return ghost.watts[sec];
+}
+
+// Ghost watts blended between the recorded per-second samples for smooth animation
+function getGhostRideWattsAtTime(timeSec) {
+    const sec = Math.floor(timeSec);
+    const frac = timeSec - sec;
+    const w0 = getGhostRideWattsAtSecond(sec);
+    return frac > 0 ? w0 + (getGhostRideWattsAtSecond(sec + 1) - w0) * frac : w0;
+}
+
+// Recorded flight pose at a (fractional) workout second, Catmull-Rom interpolated between track rows,
+// or null when the ghost has no flight track there
+function getGhostFlightPoseAtTime(timeSec) {
+    const rows = state.ghost && state.ghost.flightTrack;
+    if (!rows || timeSec < 0) return null;
+    const pos = timeSec * GHOST_TRACK_HZ;
+    const i1 = Math.floor(pos);
+    const p1 = rows[i1];
+    if (!p1) return null;
+    const p2 = rows[i1 + 1] || p1;
+    const p0 = rows[i1 - 1] || p1;
+    const p3 = rows[i1 + 2] || p2;
+    const t = pos - i1;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    const v = p1.map((_, k) => 0.5 * (
+        2 * p1[k]
+        + (p2[k] - p0[k]) * t
+        + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
+        + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3
+    ));
+    return { offsetX: v[0], clearanceY: v[1], headingRel: v[2], roll: v[3], pitch: v[4] };
 }
 
 // The ghost flies GHOST_LEAD_SECONDS ahead, so it collects the points of that later second now

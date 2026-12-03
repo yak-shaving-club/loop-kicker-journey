@@ -810,6 +810,7 @@ function resetWorkoutSession() {
     state.dragonHeadingAngle = 0;
     state.dragonWorldX = getSimulatedTurnOffsetX(0);
     state.samples = [];
+    state.flightTrack = [];
     state.rideUsedAutoSteer = false;
     state.ftpTestPedalingStarted = false;
     state.ftpTestZeroPedalSeconds = 0;

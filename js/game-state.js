@@ -70,6 +70,9 @@ const state = {
     dragonWorldX: 0.0,
 
     samples: [],
+    // Flight pose recorded GHOST_TRACK_HZ times per workout second for ghost replay:
+    // [lateralOffsetX, clearanceY, headingRelToCanyon, rollAngle, pitchAngle]
+    flightTrack: [],
     lastSummary: null,
     preparedScreenshotDataUrl: null,
     preparedScreenshotTimestamp: null,
@@ -720,6 +723,10 @@ const CANYON_MAX_STEER_OFFSET_X = 24.0;
 // Ghost ride rendering: flies beside the course centerline, a fixed lead ahead of the avatar
 const GHOST_LATERAL_OFFSET_X = 9.0;
 const GHOST_LEAD_SECONDS = 1;
+const GHOST_TRACK_HZ = 4;
+const GHOST_MAX_PERSPECTIVE_SCALE = 6.0;
+// On-screen ghost size relative to the avatar (below 1 so it reads as flying further ahead)
+const GHOST_SCREEN_SIZE_RATIO = 0.55;
 const DRAGON_STEER_SPEED_X = 20.0;
 const DRAGON_HEADING_TURN_RATE = 1.15; // radians/sec yaw rate when steering left/right like a plane
 const DRAGON_MAX_HEADING_ANGLE = 0.72; // max heading angle (~41 degrees)

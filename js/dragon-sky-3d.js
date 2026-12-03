@@ -118,7 +118,6 @@ class DragonSky3DEngine {
         this.gates = [];
         this.startLine = null;
         this.finishLine = null;
-        this.ghostBobPhase = 0;
         this.explosionFragments = [];
         this.cameraShakeTime = 0;
         this.trees = [];
@@ -2220,7 +2219,192 @@ class DragonSky3DEngine {
     }
 
     /**
-     * Builds a translucent cyan, static figure of the avatar the ghost ride was recorded with
+     * Watt-driven figure animation (wing flapping, tail/neck motion, avatar-specific parts and flight dynamics)
+     * of the active avatar rig; the ghost reuses it through withAvatarRig.
+     */
+    animateAvatarPose(dt, stepDt, pose) {
+        const currentPedaledWatts = Math.max(0, pose.watts || 0);
+        const isPedalingWatts = currentPedaledWatts > 0;
+        const rollAngle = pose.rollAngle;
+        const rollLeanFactor = rollAngle / DRAGON_MAX_ROLL_ANGLE;
+
+        // Indicate the current watt value by flapping the wings of the dragon (or animating the selected avatar).
+        // Do not flap the wings or wiggle the tail when no watts are pedaled.
+        if (isPedalingWatts) {
+            const wattRatio = Math.max(0.05, Math.min(2.5, currentPedaledWatts / Math.max(100, state.ftp || 200)));
+            const wattFlapFrequency = 3.0 + wattRatio * 9.5;
+            const wattFlapAmplitude = Math.min(0.95, 0.22 + wattRatio * 0.48);
+            this.wingFlapPhase += dt * wattFlapFrequency;
+            const innerAngle = Math.sin(this.wingFlapPhase) * wattFlapAmplitude;
+            const outerAngle = Math.sin(this.wingFlapPhase - 0.55) * (wattFlapAmplitude * 0.78);
+            if (this.leftWingPivot && this.rightWingPivot) {
+                this.leftWingPivot.rotation.z = innerAngle;
+                this.rightWingPivot.rotation.z = -innerAngle;
+            }
+            if (this.leftOuterWingPivot && this.rightOuterWingPivot) {
+                this.leftOuterWingPivot.rotation.z = outerAngle;
+                this.rightOuterWingPivot.rotation.z = -outerAngle;
+            }
+
+            // Subtle neck undulation + natural head/neck lean into the visual roll
+            this.neckSegments.forEach((nSeg, idx) => {
+                nSeg.position.x = Math.sin(this.wingFlapPhase * 0.5 + idx * 0.4) * 0.06 * Math.min(1.5, wattRatio) - rollLeanFactor * (0.05 * (idx + 1));
+                nSeg.rotation.z = rollAngle * (0.12 * (idx + 1));
+            });
+            if (this.dragonHeadGroup) {
+                const headBaseY = (this.dragonHeadGroup.userData && typeof this.dragonHeadGroup.userData.baseY === 'number')
+                    ? this.dragonHeadGroup.userData.baseY
+                    : 1.18;
+                this.dragonHeadGroup.position.y = headBaseY + Math.sin(this.wingFlapPhase) * 0.08 * Math.min(1.5, wattRatio);
+                this.dragonHeadGroup.rotation.z = rollAngle * 0.28;
+                this.dragonHeadGroup.rotation.y = -rollLeanFactor * 0.22;
+            }
+
+            // Sinuous 10-segment whip tail motion (slower and gentler than wing flapping) with aerodynamic banking trail
+            const tailWigglePhase = this.wingFlapPhase * 0.55;
+            const tailWiggleScale = Math.min(0.95, 0.22 + wattRatio * 0.38);
+            this.tailSegments.forEach((seg, idx) => {
+                seg.position.x = Math.sin(tailWigglePhase - idx * 0.42) * (0.065 * (idx + 1)) * tailWiggleScale + rollLeanFactor * (0.045 * (idx + 1));
+                seg.position.y = -0.04 * idx + Math.cos(tailWigglePhase - idx * 0.40) * (0.035 * (idx + 1)) * tailWiggleScale;
+                seg.rotation.z = -rollAngle * (0.045 * (idx + 1));
+            });
+
+            // Avatar-specific watt-driven animations (Fuchur ears/legs, E.T. BMX pedaling & wheels, DeLorean hover thrusters, Mars Attacks UFO spin)
+            if (this.avatarAnimParts) {
+                if (this.avatarAnimParts.leftEar && this.avatarAnimParts.rightEar) {
+                    const earWave = Math.sin(this.wingFlapPhase * 0.85) * (0.32 * Math.min(1.5, wattRatio));
+                    const earPitch = Math.cos(this.wingFlapPhase * 0.85) * (0.14 * Math.min(1.5, wattRatio));
+                    this.avatarAnimParts.leftEar.rotation.z = -earWave;
+                    this.avatarAnimParts.rightEar.rotation.z = earWave;
+                    this.avatarAnimParts.leftEar.rotation.x = earPitch;
+                    this.avatarAnimParts.rightEar.rotation.x = earPitch;
+                    if (this.avatarAnimParts.forelegs && this.avatarAnimParts.hindlegs) {
+                        const stride = Math.sin(this.wingFlapPhase * 0.65) * (0.24 * Math.min(1.4, wattRatio));
+                        this.avatarAnimParts.forelegs.forEach((leg, i) => {
+                            leg.rotation.x = i === 0 ? stride : -stride;
+                        });
+                        this.avatarAnimParts.hindlegs.forEach((leg, i) => {
+                            leg.rotation.x = i === 0 ? -stride : stride;
+                        });
+                    }
+                    if (this.avatarAnimParts.whiskerTendrils) {
+                        const wWave = Math.sin(this.wingFlapPhase * 1.15) * (0.18 * Math.min(1.5, wattRatio));
+                        this.avatarAnimParts.whiskerTendrils.forEach((w, i) => {
+                            w.rotation.z = i === 0 ? -wWave : wWave;
+                        });
+                    }
+                }
+                if (this.avatarAnimParts.frontWheel && this.avatarAnimParts.rearWheel) {
+                    const spinStep = dt * wattFlapFrequency * 1.35;
+                    this.avatarAnimParts.frontWheel.rotation.x -= spinStep;
+                    this.avatarAnimParts.rearWheel.rotation.x -= spinStep;
+                    if (this.avatarAnimParts.crankPivot) {
+                        const nextCrankAngle = this.avatarAnimParts.crankPivot.rotation.x - spinStep * 0.72;
+                        this.updateEtBikePedaling(nextCrankAngle);
+                    }
+                    if (this.avatarAnimParts.glowingFingerTip) {
+                        const glowPulse = 0.92 + Math.sin(this.wingFlapPhase * 1.8) * 0.16 * Math.min(1.5, wattRatio);
+                        this.avatarAnimParts.glowingFingerTip.scale.set(glowPulse, glowPulse, glowPulse);
+                    }
+                    if (this.avatarAnimParts.heartLightMesh) {
+                        const heartPulse = 0.90 + Math.sin(this.wingFlapPhase * 1.4) * 0.15 * Math.min(1.5, wattRatio);
+                        this.avatarAnimParts.heartLightMesh.scale.set(0.95 * heartPulse, 1.15 * heartPulse, 0.65 * heartPulse);
+                    }
+                }
+                if (this.avatarAnimParts.hoverWheelRings) {
+                    const pulse = 0.88 + Math.sin(this.wingFlapPhase * 1.8) * 0.18 * Math.min(1.6, wattRatio);
+                    this.avatarAnimParts.hoverWheelRings.forEach((ring) => {
+                        ring.scale.set(pulse, pulse, 1);
+                    });
+                    if (this.avatarAnimParts.rearVentClusters) {
+                        this.avatarAnimParts.rearVentClusters.forEach((vc) => {
+                            vc.scale.set(1, pulse, 1);
+                        });
+                    }
+                    if (this.avatarAnimParts.fluxCapacitorGroup) {
+                        const fluxPulse = 0.90 + Math.sin(this.wingFlapPhase * 3.2) * 0.22 * Math.min(1.6, wattRatio);
+                        this.avatarAnimParts.fluxCapacitorGroup.scale.set(fluxPulse, fluxPulse, fluxPulse);
+                    }
+                }
+                if (this.avatarAnimParts.spinningDiscGroup) {
+                    this.avatarAnimParts.spinningDiscGroup.rotation.y += dt * (2.2 + wattRatio * 4.5);
+                    const ufoPulse = 0.88 + Math.sin(this.wingFlapPhase * 2.2) * 0.16 * Math.min(1.5, wattRatio);
+                    if (this.avatarAnimParts.tractorHalo) {
+                        this.avatarAnimParts.tractorHalo.scale.set(ufoPulse, ufoPulse, 1);
+                    }
+                    if (this.avatarAnimParts.rayTip) {
+                        this.avatarAnimParts.rayTip.scale.set(ufoPulse, ufoPulse, ufoPulse);
+                    }
+                    if (this.avatarAnimParts.antennaBeacon) {
+                        this.avatarAnimParts.antennaBeacon.scale.set(ufoPulse, ufoPulse, ufoPulse);
+                    }
+                }
+            }
+        } else {
+            // When 0 watts are pedaled, keep wings resting and tail still (no flapping or tail wiggling), while still allowing visual roll lean
+            if (this.leftWingPivot && this.rightWingPivot) {
+                this.leftWingPivot.rotation.z = 0;
+                this.rightWingPivot.rotation.z = 0;
+            }
+            if (this.leftOuterWingPivot && this.rightOuterWingPivot) {
+                this.leftOuterWingPivot.rotation.z = 0;
+                this.rightOuterWingPivot.rotation.z = 0;
+            }
+            this.neckSegments.forEach((nSeg, idx) => {
+                nSeg.position.x = -rollLeanFactor * (0.05 * (idx + 1));
+                nSeg.rotation.z = rollAngle * (0.12 * (idx + 1));
+            });
+            if (this.dragonHeadGroup) {
+                const headBaseY = (this.dragonHeadGroup.userData && typeof this.dragonHeadGroup.userData.baseY === 'number')
+                    ? this.dragonHeadGroup.userData.baseY
+                    : 1.18;
+                this.dragonHeadGroup.position.y = headBaseY;
+                this.dragonHeadGroup.rotation.z = rollAngle * 0.28;
+                this.dragonHeadGroup.rotation.y = -rollLeanFactor * 0.22;
+            }
+            this.tailSegments.forEach((seg, idx) => {
+                seg.position.x = rollLeanFactor * (0.045 * (idx + 1));
+                seg.position.y = -0.04 * idx;
+                seg.rotation.z = -rollAngle * (0.045 * (idx + 1));
+            });
+            if (this.avatarAnimParts) {
+                if (this.avatarAnimParts.leftEar && this.avatarAnimParts.rightEar) {
+                    this.avatarAnimParts.leftEar.rotation.z = 0;
+                    this.avatarAnimParts.rightEar.rotation.z = 0;
+                    this.avatarAnimParts.leftEar.rotation.x = 0;
+                    this.avatarAnimParts.rightEar.rotation.x = 0;
+                    if (this.avatarAnimParts.forelegs && this.avatarAnimParts.hindlegs) {
+                        this.avatarAnimParts.forelegs.forEach((leg) => { leg.rotation.x = 0; });
+                        this.avatarAnimParts.hindlegs.forEach((leg) => { leg.rotation.x = 0; });
+                    }
+                    if (this.avatarAnimParts.whiskerTendrils) {
+                        this.avatarAnimParts.whiskerTendrils.forEach((w) => { w.rotation.z = 0; });
+                    }
+                }
+                if (this.avatarAnimParts.crankPivot && this.avatarAnimParts.leftLeg && this.avatarAnimParts.rightLeg) {
+                    this.updateEtBikePedaling(this.avatarAnimParts.crankPivot.rotation.x);
+                }
+                if (this.avatarAnimParts.hoverWheelRings) {
+                    this.avatarAnimParts.hoverWheelRings.forEach((ring) => ring.scale.set(1, 1, 1));
+                }
+            }
+        }
+
+        // Per-avatar flight dynamics (Aero Wyvern, Fuchur, E.T. bike, DeLorean, UFO, Paramotor) layered on top of the generic animation
+        this.updateAvatarDynamics(stepDt, {
+            isPedaling: isPedalingWatts,
+            isMovingForward: pose.isMovingForward,
+            wattRatio: currentPedaledWatts / Math.max(100, state.ftp || 200),
+            headingAngle: pose.headingAngle,
+            rollAngle,
+            pitchAngle: pose.pitchAngle,
+            maxRollAngle: DRAGON_MAX_ROLL_ANGLE,
+            verticalVelocity: pose.verticalVelocity
+        });
+    }
+
+    /**
+     * Builds a translucent cyan, animated figure of the avatar the ghost ride was recorded with
      * (falling back to the active avatar for ghost files without an avatar).
      */
     rebuildGhostModel() {
@@ -2232,20 +2416,20 @@ class DragonSky3DEngine {
             this.scene.remove(this.ghostGroup);
             disposeMaterials(this.ghostGroup);
             this.ghostGroup = null;
+            this.ghostRig = null;
         }
         if (!state.ghost || !this.dragonGroup || !this.scene) return;
 
         const ghostAvatarType = state.ghost.avatarType
             ? window.LoopKickerJourneyAvatarModels.normalizeAvatarType(state.ghost.avatarType)
             : this.currentAvatarType;
-        const detachedModel = ghostAvatarType !== this.currentAvatarType
-            ? window.LoopKickerJourneyAvatarModels.buildDetachedAvatarModel.call(this, ghostAvatarType)
-            : null;
-        const ghost = (detachedModel || this.dragonGroup).clone(true);
-        if (detachedModel) disposeMaterials(detachedModel);
+        // A standalone build (not a clone) keeps the ghost's own wing/tail/part refs so it can be animated
+        const { model: ghost, rig } = window.LoopKickerJourneyAvatarModels.buildDetachedAvatarRig.call(this, ghostAvatarType);
+        if (!ghost) return;
         const lights = [];
         const toGhostMaterial = (mat) => {
             const ghostMat = mat.clone();
+            mat.dispose();
             ghostMat.transparent = true;
             ghostMat.opacity = (typeof mat.opacity === 'number' ? mat.opacity : 1) * 0.38;
             ghostMat.depthWrite = false;
@@ -2270,19 +2454,19 @@ class DragonSky3DEngine {
         });
         lights.forEach((light) => light.parent && light.parent.remove(light));
 
-        this.ghostClearanceY = this.dragonClearanceY;
-        this.ghostCurrentY = this.dragonCurrentY;
-        this.ghostBobPhase = 0;
+        rig.wingFlapPhase = 0;
+        this.ghostRig = rig;
         this.ghostGroup = ghost;
         this.scene.add(ghost);
         this.resetGhostToStart();
     }
 
     resetGhostToStart() {
-        this.ghostBobPhase = 0;
         if (!this.ghostGroup || !state.ghost) return;
-        const initWatts = getGhostRideWattsAtSecond(0);
-        this.ghostClearanceY = wattsToSkyAltitudeY(initWatts, state.ftp, state.currentGradientPct);
+        this.ghostClearanceY = wattsToSkyAltitudeY(getGhostRideWattsAtSecond(0), state.ftp, state.currentGradientPct);
+        this.ghostVelocityY = 0;
+        this.ghostRollAngle = 0;
+        this.ghostPitchAngle = 0;
         this.updateGhost(0, true, false);
     }
 
@@ -2292,6 +2476,59 @@ class DragonSky3DEngine {
         const p = this.ghostGroup.position.clone().project(this.camera);
         if (p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return null;
         return { xPct: (p.x + 1) * 50, yPct: (1 - p.y) * 50 };
+    }
+
+    /**
+     * Without a recorded flight track (older ghost files) the ghost pose is simulated from its watts:
+     * the avatar's spring-damper climb, climb/slope pitch, and banking into the canyon curves.
+     */
+    simulateGhostPose(stepDt, timeSec, ghostZ, forceSync) {
+        const desiredClearanceY = wattsToSkyAltitudeY(getGhostRideWattsAtTime(timeSec), state.ftp, state.currentGradientPct);
+        if (forceSync || !Number.isFinite(this.ghostClearanceY)) {
+            this.ghostClearanceY = desiredClearanceY;
+            this.ghostVelocityY = 0;
+        } else {
+            const accelY = (desiredClearanceY - this.ghostClearanceY) * DRAGON_VERTICAL_SPRING
+                - this.ghostVelocityY * DRAGON_VERTICAL_DAMPING;
+            this.ghostVelocityY = Math.max(-DRAGON_MAX_VERTICAL_SPEED, Math.min(DRAGON_MAX_VERTICAL_SPEED,
+                this.ghostVelocityY + accelY * stepDt));
+            this.ghostClearanceY += this.ghostVelocityY * stepDt;
+        }
+
+        const spacingZ = Math.max(MIN_ACTIVE_GATE_SPACING_Z, this.gateSpacingZ);
+        const slopePitch = Math.atan(this.getCanyonSlopeRatioAtZ(ghostZ)) * 0.92;
+        const climbPitch = Math.atan2(this.ghostVelocityY, spacingZ) * 1.15;
+        const targetPitch = Math.max(-0.58, Math.min(0.58, slopePitch + climbPitch));
+
+        // Canyon yaw rate over the next quarter second of flight
+        const lookAheadZ = spacingZ * 0.25;
+        const canyonYawRate = (Math.atan(-getSimulatedTurnDerivativeX(ghostZ - lookAheadZ))
+            - Math.atan(-getSimulatedTurnDerivativeX(ghostZ))) / 0.25;
+        const targetRoll = Math.max(-DRAGON_MAX_ROLL_ANGLE, Math.min(DRAGON_MAX_ROLL_ANGLE,
+            -(canyonYawRate / DRAGON_HEADING_TURN_RATE) * DRAGON_ROLL_YAW_RATE_GAIN));
+
+        if (forceSync) {
+            this.ghostPitchAngle = targetPitch;
+            this.ghostRollAngle = targetRoll;
+        } else {
+            this.ghostPitchAngle += (targetPitch - this.ghostPitchAngle) * Math.min(1, stepDt * 5.2);
+            this.ghostRollAngle += (targetRoll - this.ghostRollAngle) * Math.min(1, stepDt * DRAGON_ROLL_SMOOTHING);
+        }
+        return {
+            offsetX: 0,
+            clearanceY: this.ghostClearanceY,
+            headingRel: 0,
+            roll: this.ghostRollAngle,
+            pitch: this.ghostPitchAngle
+        };
+    }
+
+    // Scale that makes the ghost appear GHOST_SCREEN_SIZE_RATIO as large on screen as the avatar despite flying further ahead
+    getGhostPerspectiveScale(ghostPos) {
+        if (!this.camera || !this.dragonGroup) return 1;
+        const avatarDist = this.camera.position.distanceTo(this.dragonGroup.position);
+        if (!(avatarDist > 0.01)) return 1;
+        return Math.max(1, Math.min(GHOST_MAX_PERSPECTIVE_SCALE, GHOST_SCREEN_SIZE_RATIO * this.camera.position.distanceTo(ghostPos) / avatarDist));
     }
 
     updateGhost(dt, forceSync = false, isMovingForward = false) {
@@ -2305,30 +2542,68 @@ class DragonSky3DEngine {
             return;
         }
 
+        const stepDt = Math.min(0.05, Math.max(0.001, dt));
         const isWaitingAtStart = !state.hasStartedSession || state.isCountdownActive;
         // Everyone flies at the same forward speed; the ghost leads the avatar by one second (one gate)
-        const sec = isWaitingAtStart ? 0 : (state.elapsedSec + GHOST_LEAD_SECONDS);
+        const timeSec = isWaitingAtStart ? 0 : (state.elapsedSec + (this.subSec || 0) + GHOST_LEAD_SECONDS);
         const ghostZ = this.flightZ - this.gateSpacingZ * GHOST_LEAD_SECONDS;
 
-        const desiredClearanceY = wattsToSkyAltitudeY(getGhostRideWattsAtSecond(sec), state.ftp, state.currentGradientPct);
-        if (forceSync || typeof this.ghostClearanceY !== 'number' || isNaN(this.ghostClearanceY)) {
-            this.ghostClearanceY = desiredClearanceY;
+        const recorded = getGhostFlightPoseAtTime(timeSec);
+        let pose;
+        if (recorded) {
+            const prevClearanceY = this.ghostClearanceY;
+            pose = recorded;
+            this.ghostVelocityY = (!forceSync && Number.isFinite(prevClearanceY) && dt > 0)
+                ? (pose.clearanceY - prevClearanceY) / dt
+                : 0;
+            this.ghostClearanceY = pose.clearanceY;
+            this.ghostRollAngle = pose.roll;
+            this.ghostPitchAngle = pose.pitch;
         } else {
-            this.ghostClearanceY += (desiredClearanceY - this.ghostClearanceY) * Math.min(1, dt * 2.5);
+            pose = this.simulateGhostPose(stepDt, timeSec, ghostZ, forceSync);
         }
+
+        const canyonHeading = Math.atan(-getSimulatedTurnDerivativeX(ghostZ));
+        const headingAngle = canyonHeading + pose.headingRel;
+        const lateralOffsetX = Math.max(-CANYON_MAX_STEER_OFFSET_X, Math.min(CANYON_MAX_STEER_OFFSET_X,
+            pose.offsetX + GHOST_LATERAL_OFFSET_X));
         const ghostFloorY = this.getCanyonFloorElevationAtZ(ghostZ);
-        this.ghostCurrentY = ghostFloorY + this.ghostClearanceY;
-        if (isMovingForward) {
-            this.ghostBobPhase = (this.ghostBobPhase || 0) + dt * 3.0;
-        }
-        const bob = isWaitingAtStart ? 0 : Math.sin(this.ghostBobPhase || 0) * 0.15;
-        const heading = Math.atan(-getSimulatedTurnDerivativeX(ghostZ));
-        const ghostSlopePitch = Math.max(-0.42, Math.min(0.42, Math.atan(this.getCanyonSlopeRatioAtZ(ghostZ)) * 0.85));
 
         this.ghostGroup.visible = true;
-        this.ghostGroup.position.set(getSimulatedTurnOffsetX(ghostZ) + GHOST_LATERAL_OFFSET_X, this.ghostCurrentY + bob, ghostZ);
+        this.ghostGroup.position.set(getSimulatedTurnOffsetX(ghostZ) + lateralOffsetX, ghostFloorY + pose.clearanceY, ghostZ);
+        const scale = this.getGhostPerspectiveScale(this.ghostGroup.position);
+        this.ghostGroup.scale.setScalar(scale);
+        // Keep the enlarged figure from sinking into the ground
+        this.ghostCurrentY = ghostFloorY + Math.max(pose.clearanceY, GROUND_NEAR_TOUCH_ALTITUDE_Y * scale);
+        this.ghostGroup.position.y = this.ghostCurrentY;
         this.ghostGroup.rotation.order = 'YXZ';
-        this.ghostGroup.rotation.set(ghostSlopePitch, -heading, 0);
+        this.ghostGroup.rotation.set(pose.pitch, -headingAngle, pose.roll);
+
+        if (this.ghostRig && !forceSync) {
+            window.LoopKickerJourneyAvatarModels.withAvatarRig.call(this, this.ghostRig, () => this.animateAvatarPose(dt, stepDt, {
+                watts: isWaitingAtStart ? 0 : getGhostRideWattsAtTime(timeSec),
+                isMovingForward,
+                headingAngle,
+                rollAngle: pose.roll,
+                pitchAngle: pose.pitch,
+                verticalVelocity: this.ghostVelocityY || 0
+            }));
+        }
+    }
+
+    // Records the avatar's flight pose for replay by a later ghost ride
+    recordFlightTrackSample(canyonTangentHeading) {
+        const slot = Math.round((state.elapsedSec + (this.subSec || 0)) * GHOST_TRACK_HZ);
+        if (slot < 0 || slot >= (GHOST_MAX_SECONDS + 1) * GHOST_TRACK_HZ) return;
+        const r2 = (v) => Math.round(v * 100) / 100;
+        const r3 = (v) => Math.round(v * 1000) / 1000;
+        state.flightTrack[slot] = [
+            r2(this.dragonWorldX - getSimulatedTurnOffsetX(this.flightZ)),
+            r2(this.dragonClearanceY),
+            r3(this.dragonHeadingAngle - canyonTangentHeading),
+            r3(this.dragonRollAngle),
+            r3(this.dragonPitchAngle)
+        ];
     }
 
     /**
@@ -3402,182 +3677,18 @@ class DragonSky3DEngine {
         this.dragonGroup.rotation.x = this.dragonPitchAngle;
         this.dragonGroup.rotation.z = this.dragonRollAngle;
 
-        const rollLeanFactor = this.dragonRollAngle / DRAGON_MAX_ROLL_ANGLE;
-
-        // Indicate the current watt value by flapping the wings of the dragon (or animating the selected avatar).
-        // Do not flap the wings or wiggle the tail when no watts are pedaled.
-        if (isPedalingWatts) {
-            const wattRatio = Math.max(0.05, Math.min(2.5, currentPedaledWatts / Math.max(100, state.ftp || 200)));
-            const wattFlapFrequency = 3.0 + wattRatio * 9.5;
-            const wattFlapAmplitude = Math.min(0.95, 0.22 + wattRatio * 0.48);
-            this.wingFlapPhase += dt * wattFlapFrequency;
-            const innerAngle = Math.sin(this.wingFlapPhase) * wattFlapAmplitude;
-            const outerAngle = Math.sin(this.wingFlapPhase - 0.55) * (wattFlapAmplitude * 0.78);
-            if (this.leftWingPivot && this.rightWingPivot) {
-                this.leftWingPivot.rotation.z = innerAngle;
-                this.rightWingPivot.rotation.z = -innerAngle;
-            }
-            if (this.leftOuterWingPivot && this.rightOuterWingPivot) {
-                this.leftOuterWingPivot.rotation.z = outerAngle;
-                this.rightOuterWingPivot.rotation.z = -outerAngle;
-            }
-
-            // Subtle neck undulation + natural head/neck lean into the visual roll
-            this.neckSegments.forEach((nSeg, idx) => {
-                nSeg.position.x = Math.sin(this.wingFlapPhase * 0.5 + idx * 0.4) * 0.06 * Math.min(1.5, wattRatio) - rollLeanFactor * (0.05 * (idx + 1));
-                nSeg.rotation.z = this.dragonRollAngle * (0.12 * (idx + 1));
-            });
-            if (this.dragonHeadGroup) {
-                const headBaseY = (this.dragonHeadGroup.userData && typeof this.dragonHeadGroup.userData.baseY === 'number')
-                    ? this.dragonHeadGroup.userData.baseY
-                    : 1.18;
-                this.dragonHeadGroup.position.y = headBaseY + Math.sin(this.wingFlapPhase) * 0.08 * Math.min(1.5, wattRatio);
-                this.dragonHeadGroup.rotation.z = this.dragonRollAngle * 0.28;
-                this.dragonHeadGroup.rotation.y = -rollLeanFactor * 0.22;
-            }
-
-            // Sinuous 10-segment whip tail motion (slower and gentler than wing flapping) with aerodynamic banking trail
-            const tailWigglePhase = this.wingFlapPhase * 0.55;
-            const tailWiggleScale = Math.min(0.95, 0.22 + wattRatio * 0.38);
-            this.tailSegments.forEach((seg, idx) => {
-                seg.position.x = Math.sin(tailWigglePhase - idx * 0.42) * (0.065 * (idx + 1)) * tailWiggleScale + rollLeanFactor * (0.045 * (idx + 1));
-                seg.position.y = -0.04 * idx + Math.cos(tailWigglePhase - idx * 0.40) * (0.035 * (idx + 1)) * tailWiggleScale;
-                seg.rotation.z = -this.dragonRollAngle * (0.045 * (idx + 1));
-            });
-
-            // Avatar-specific watt-driven animations (Fuchur ears/legs, E.T. BMX pedaling & wheels, DeLorean hover thrusters, Mars Attacks UFO spin)
-            if (this.avatarAnimParts) {
-                if (this.avatarAnimParts.leftEar && this.avatarAnimParts.rightEar) {
-                    const earWave = Math.sin(this.wingFlapPhase * 0.85) * (0.32 * Math.min(1.5, wattRatio));
-                    const earPitch = Math.cos(this.wingFlapPhase * 0.85) * (0.14 * Math.min(1.5, wattRatio));
-                    this.avatarAnimParts.leftEar.rotation.z = -earWave;
-                    this.avatarAnimParts.rightEar.rotation.z = earWave;
-                    this.avatarAnimParts.leftEar.rotation.x = earPitch;
-                    this.avatarAnimParts.rightEar.rotation.x = earPitch;
-                    if (this.avatarAnimParts.forelegs && this.avatarAnimParts.hindlegs) {
-                        const stride = Math.sin(this.wingFlapPhase * 0.65) * (0.24 * Math.min(1.4, wattRatio));
-                        this.avatarAnimParts.forelegs.forEach((leg, i) => {
-                            leg.rotation.x = i === 0 ? stride : -stride;
-                        });
-                        this.avatarAnimParts.hindlegs.forEach((leg, i) => {
-                            leg.rotation.x = i === 0 ? -stride : stride;
-                        });
-                    }
-                    if (this.avatarAnimParts.whiskerTendrils) {
-                        const wWave = Math.sin(this.wingFlapPhase * 1.15) * (0.18 * Math.min(1.5, wattRatio));
-                        this.avatarAnimParts.whiskerTendrils.forEach((w, i) => {
-                            w.rotation.z = i === 0 ? -wWave : wWave;
-                        });
-                    }
-                }
-                if (this.avatarAnimParts.frontWheel && this.avatarAnimParts.rearWheel) {
-                    const spinStep = dt * wattFlapFrequency * 1.35;
-                    this.avatarAnimParts.frontWheel.rotation.x -= spinStep;
-                    this.avatarAnimParts.rearWheel.rotation.x -= spinStep;
-                    if (this.avatarAnimParts.crankPivot) {
-                        const nextCrankAngle = this.avatarAnimParts.crankPivot.rotation.x - spinStep * 0.72;
-                        this.updateEtBikePedaling(nextCrankAngle);
-                    }
-                    if (this.avatarAnimParts.glowingFingerTip) {
-                        const glowPulse = 0.92 + Math.sin(this.wingFlapPhase * 1.8) * 0.16 * Math.min(1.5, wattRatio);
-                        this.avatarAnimParts.glowingFingerTip.scale.set(glowPulse, glowPulse, glowPulse);
-                    }
-                    if (this.avatarAnimParts.heartLightMesh) {
-                        const heartPulse = 0.90 + Math.sin(this.wingFlapPhase * 1.4) * 0.15 * Math.min(1.5, wattRatio);
-                        this.avatarAnimParts.heartLightMesh.scale.set(0.95 * heartPulse, 1.15 * heartPulse, 0.65 * heartPulse);
-                    }
-                }
-                if (this.avatarAnimParts.hoverWheelRings) {
-                    const pulse = 0.88 + Math.sin(this.wingFlapPhase * 1.8) * 0.18 * Math.min(1.6, wattRatio);
-                    this.avatarAnimParts.hoverWheelRings.forEach((ring) => {
-                        ring.scale.set(pulse, pulse, 1);
-                    });
-                    if (this.avatarAnimParts.rearVentClusters) {
-                        this.avatarAnimParts.rearVentClusters.forEach((vc) => {
-                            vc.scale.set(1, pulse, 1);
-                        });
-                    }
-                    if (this.avatarAnimParts.fluxCapacitorGroup) {
-                        const fluxPulse = 0.90 + Math.sin(this.wingFlapPhase * 3.2) * 0.22 * Math.min(1.6, wattRatio);
-                        this.avatarAnimParts.fluxCapacitorGroup.scale.set(fluxPulse, fluxPulse, fluxPulse);
-                    }
-                }
-                if (this.avatarAnimParts.spinningDiscGroup) {
-                    this.avatarAnimParts.spinningDiscGroup.rotation.y += dt * (2.2 + wattRatio * 4.5);
-                    const ufoPulse = 0.88 + Math.sin(this.wingFlapPhase * 2.2) * 0.16 * Math.min(1.5, wattRatio);
-                    if (this.avatarAnimParts.tractorHalo) {
-                        this.avatarAnimParts.tractorHalo.scale.set(ufoPulse, ufoPulse, 1);
-                    }
-                    if (this.avatarAnimParts.rayTip) {
-                        this.avatarAnimParts.rayTip.scale.set(ufoPulse, ufoPulse, ufoPulse);
-                    }
-                    if (this.avatarAnimParts.antennaBeacon) {
-                        this.avatarAnimParts.antennaBeacon.scale.set(ufoPulse, ufoPulse, ufoPulse);
-                    }
-                }
-            }
-        } else {
-            // When 0 watts are pedaled, keep wings resting and tail still (no flapping or tail wiggling), while still allowing visual roll lean
-            if (this.leftWingPivot && this.rightWingPivot) {
-                this.leftWingPivot.rotation.z = 0;
-                this.rightWingPivot.rotation.z = 0;
-            }
-            if (this.leftOuterWingPivot && this.rightOuterWingPivot) {
-                this.leftOuterWingPivot.rotation.z = 0;
-                this.rightOuterWingPivot.rotation.z = 0;
-            }
-            this.neckSegments.forEach((nSeg, idx) => {
-                nSeg.position.x = -rollLeanFactor * (0.05 * (idx + 1));
-                nSeg.rotation.z = this.dragonRollAngle * (0.12 * (idx + 1));
-            });
-            if (this.dragonHeadGroup) {
-                const headBaseY = (this.dragonHeadGroup.userData && typeof this.dragonHeadGroup.userData.baseY === 'number')
-                    ? this.dragonHeadGroup.userData.baseY
-                    : 1.18;
-                this.dragonHeadGroup.position.y = headBaseY;
-                this.dragonHeadGroup.rotation.z = this.dragonRollAngle * 0.28;
-                this.dragonHeadGroup.rotation.y = -rollLeanFactor * 0.22;
-            }
-            this.tailSegments.forEach((seg, idx) => {
-                seg.position.x = rollLeanFactor * (0.045 * (idx + 1));
-                seg.position.y = -0.04 * idx;
-                seg.rotation.z = -this.dragonRollAngle * (0.045 * (idx + 1));
-            });
-            if (this.avatarAnimParts) {
-                if (this.avatarAnimParts.leftEar && this.avatarAnimParts.rightEar) {
-                    this.avatarAnimParts.leftEar.rotation.z = 0;
-                    this.avatarAnimParts.rightEar.rotation.z = 0;
-                    this.avatarAnimParts.leftEar.rotation.x = 0;
-                    this.avatarAnimParts.rightEar.rotation.x = 0;
-                    if (this.avatarAnimParts.forelegs && this.avatarAnimParts.hindlegs) {
-                        this.avatarAnimParts.forelegs.forEach((leg) => { leg.rotation.x = 0; });
-                        this.avatarAnimParts.hindlegs.forEach((leg) => { leg.rotation.x = 0; });
-                    }
-                    if (this.avatarAnimParts.whiskerTendrils) {
-                        this.avatarAnimParts.whiskerTendrils.forEach((w) => { w.rotation.z = 0; });
-                    }
-                }
-                if (this.avatarAnimParts.crankPivot && this.avatarAnimParts.leftLeg && this.avatarAnimParts.rightLeg) {
-                    this.updateEtBikePedaling(this.avatarAnimParts.crankPivot.rotation.x);
-                }
-                if (this.avatarAnimParts.hoverWheelRings) {
-                    this.avatarAnimParts.hoverWheelRings.forEach((ring) => ring.scale.set(1, 1, 1));
-                }
-            }
-        }
-
-        // Per-avatar flight dynamics (Aero Wyvern, Fuchur, E.T. bike, DeLorean, UFO, Paramotor) layered on top of the generic animation
-        this.updateAvatarDynamics(stepDt, {
-            isPedaling: isPedalingWatts,
+        this.animateAvatarPose(dt, stepDt, {
+            watts: currentPedaledWatts,
             isMovingForward,
-            wattRatio: currentPedaledWatts / Math.max(100, state.ftp || 200),
             headingAngle: this.dragonHeadingAngle || 0,
             rollAngle: this.dragonRollAngle || 0,
             pitchAngle: this.dragonPitchAngle || 0,
-            maxRollAngle: DRAGON_MAX_ROLL_ANGLE,
             verticalVelocity: this.dragonVelocityY || 0
         });
 
+        if (isMovingForward && state.hasStartedSession && !state.isCountdownActive) {
+            this.recordFlightTrackSample(canyonTangentHeading);
+        }
         this.updateGhost(stepDt, false, isMovingForward);
 
         const tolW = getAccuracyToleranceWatts();

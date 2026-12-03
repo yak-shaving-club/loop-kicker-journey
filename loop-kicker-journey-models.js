@@ -1349,30 +1349,46 @@ window.LoopKickerJourneyAvatarModels = {
         }
     },
 
+    // Engine fields the avatar builders and animation code read and write; swapping them animates another figure
+    AVATAR_RIG_FIELDS: [
+        'dragonGroup', 'leftWingPivot', 'rightWingPivot', 'leftOuterWingPivot', 'rightOuterWingPivot',
+        'dragonHeadGroup', 'dragonJawGroup', 'neckSegments', 'tailSegments', 'avatarAnimParts',
+        'wyvernRig', 'fuchurRig', 'etBikeRig', 'deloreanRig', 'ufoRig', 'paramotorRig', 'wingFlapPhase'
+    ],
+
     /**
      * Builds a standalone figure of the given avatar type (e.g. for a ghost ride) without touching
      * the active avatar: the builders write to engine fields, so these are saved and restored.
+     * Returns { model, rig } where rig holds the figure's animation refs for withAvatarRig.
      */
-    buildDetachedAvatarModel(avatarType) {
-        const ANIM_FIELDS = [
-            'dragonGroup', 'leftWingPivot', 'rightWingPivot', 'leftOuterWingPivot', 'rightOuterWingPivot',
-            'dragonHeadGroup', 'dragonJawGroup', 'neckSegments', 'tailSegments', 'avatarAnimParts',
-            'wyvernRig', 'fuchurRig', 'etBikeRig', 'deloreanRig', 'ufoRig', 'paramotorRig'
-        ];
+    buildDetachedAvatarRig(avatarType) {
+        const FIELDS = window.LoopKickerJourneyAvatarModels.AVATAR_RIG_FIELDS;
         const saved = {};
-        ANIM_FIELDS.forEach((key) => { saved[key] = this[key]; });
-        let model = null;
+        FIELDS.forEach((key) => { saved[key] = this[key]; });
+        const rig = {};
         try {
             this.resetAvatarAnimationParts();
             window.LoopKickerJourneyAvatarModels.buildAvatarModel.call(
                 this, window.LoopKickerJourneyAvatarModels.normalizeAvatarType(avatarType)
             );
-            model = this.dragonGroup;
-            if (model) this.scene.remove(model);
+            FIELDS.forEach((key) => { rig[key] = this[key]; });
+            if (rig.dragonGroup) this.scene.remove(rig.dragonGroup);
         } finally {
-            ANIM_FIELDS.forEach((key) => { this[key] = saved[key]; });
+            FIELDS.forEach((key) => { this[key] = saved[key]; });
         }
-        return model;
+        return { model: rig.dragonGroup || null, rig };
+    },
+
+    // Runs fn with the given rig (from buildDetachedAvatarRig) temporarily installed as the active avatar
+    withAvatarRig(rig, fn) {
+        const FIELDS = window.LoopKickerJourneyAvatarModels.AVATAR_RIG_FIELDS;
+        const saved = {};
+        FIELDS.forEach((key) => { saved[key] = this[key]; this[key] = rig[key]; });
+        try {
+            return fn();
+        } finally {
+            FIELDS.forEach((key) => { rig[key] = this[key]; this[key] = saved[key]; });
+        }
     },
 
     /**
