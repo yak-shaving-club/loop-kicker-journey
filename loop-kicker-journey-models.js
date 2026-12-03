@@ -1325,12 +1325,61 @@ window.LoopKickerJourneyAvatarModels = {
         this.paramotorRig = null;
     },
 
+    normalizeAvatarType(avatarType) {
+        const KNOWN = ['aero_wyvern', 'fuchur', 'et_bike', 'delorean', 'mars_ufo', 'paramotor'];
+        return KNOWN.includes(avatarType) ? avatarType : 'aero_wyvern';
+    },
+
+    /**
+     * Builds the figure of the given avatar type into this.dragonGroup (and its animation refs) and adds it to the scene.
+     */
+    buildAvatarModel(avatarType) {
+        if (avatarType === 'aero_wyvern') {
+            this.buildAeroWyvern();
+        } else if (avatarType === 'fuchur') {
+            this.buildFuchurLuckdragon();
+        } else if (avatarType === 'et_bike') {
+            this.buildBoyWithBicycleAndET();
+        } else if (avatarType === 'delorean') {
+            this.buildBackToTheFutureDeLorean();
+        } else if (avatarType === 'paramotor') {
+            window.LoopKickerJourneyAvatarModels.buildParamotor.call(this);
+        } else {
+            this.buildMarsAttacksUfo();
+        }
+    },
+
+    /**
+     * Builds a standalone figure of the given avatar type (e.g. for a ghost ride) without touching
+     * the active avatar: the builders write to engine fields, so these are saved and restored.
+     */
+    buildDetachedAvatarModel(avatarType) {
+        const ANIM_FIELDS = [
+            'dragonGroup', 'leftWingPivot', 'rightWingPivot', 'leftOuterWingPivot', 'rightOuterWingPivot',
+            'dragonHeadGroup', 'dragonJawGroup', 'neckSegments', 'tailSegments', 'avatarAnimParts',
+            'wyvernRig', 'fuchurRig', 'etBikeRig', 'deloreanRig', 'ufoRig', 'paramotorRig'
+        ];
+        const saved = {};
+        ANIM_FIELDS.forEach((key) => { saved[key] = this[key]; });
+        let model = null;
+        try {
+            this.resetAvatarAnimationParts();
+            window.LoopKickerJourneyAvatarModels.buildAvatarModel.call(
+                this, window.LoopKickerJourneyAvatarModels.normalizeAvatarType(avatarType)
+            );
+            model = this.dragonGroup;
+            if (model) this.scene.remove(model);
+        } finally {
+            ANIM_FIELDS.forEach((key) => { this[key] = saved[key]; });
+        }
+        return model;
+    },
+
     /**
      * Switches or initializes the active 3D avatar model in the scene.
      */
     buildActiveAvatar(avatarType = 'aero_wyvern') {
-        const KNOWN = ['aero_wyvern', 'fuchur', 'et_bike', 'delorean', 'mars_ufo', 'paramotor'];
-        this.currentAvatarType = KNOWN.includes(avatarType) ? avatarType : 'aero_wyvern';
+        this.currentAvatarType = window.LoopKickerJourneyAvatarModels.normalizeAvatarType(avatarType);
         const defaultY = typeof GROUND_NEAR_TOUCH_ALTITUDE_Y !== 'undefined' ? GROUND_NEAR_TOUCH_ALTITUDE_Y : 1.35;
         let prevPos = new THREE.Vector3(this.dragonWorldX || 0, this.dragonCurrentY || defaultY, this.flightZ || 0);
         let prevRotY = -(this.dragonHeadingAngle || 0);
@@ -1342,20 +1391,7 @@ window.LoopKickerJourneyAvatarModels = {
             this.scene.remove(this.dragonGroup);
         }
         this.resetAvatarAnimationParts();
-
-        if (this.currentAvatarType === 'aero_wyvern') {
-            this.buildAeroWyvern();
-        } else if (this.currentAvatarType === 'fuchur') {
-            this.buildFuchurLuckdragon();
-        } else if (this.currentAvatarType === 'et_bike') {
-            this.buildBoyWithBicycleAndET();
-        } else if (this.currentAvatarType === 'delorean') {
-            this.buildBackToTheFutureDeLorean();
-        } else if (this.currentAvatarType === 'paramotor') {
-            window.LoopKickerJourneyAvatarModels.buildParamotor.call(this);
-        } else {
-            this.buildMarsAttacksUfo();
-        }
+        window.LoopKickerJourneyAvatarModels.buildAvatarModel.call(this, this.currentAvatarType);
 
         if (this.dragonGroup) {
             this.dragonGroup.position.copy(prevPos);

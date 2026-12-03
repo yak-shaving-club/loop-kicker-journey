@@ -2220,22 +2220,29 @@ class DragonSky3DEngine {
     }
 
     /**
-     * Builds a translucent cyan copy of the active avatar for the loaded ghost ride.
-     * The avatar builders store animation parts on the engine, so the ghost is a static clone
-     * instead of a second build.
+     * Builds a translucent cyan, static figure of the avatar the ghost ride was recorded with
+     * (falling back to the active avatar for ghost files without an avatar).
      */
     rebuildGhostModel() {
+        const disposeMaterials = (group) => group.traverse((obj) => {
+            if (!obj.material) return;
+            (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach((mat) => mat.dispose());
+        });
         if (this.ghostGroup) {
             this.scene.remove(this.ghostGroup);
-            this.ghostGroup.traverse((obj) => {
-                if (!obj.material) return;
-                (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach((mat) => mat.dispose());
-            });
+            disposeMaterials(this.ghostGroup);
             this.ghostGroup = null;
         }
         if (!state.ghost || !this.dragonGroup || !this.scene) return;
 
-        const ghost = this.dragonGroup.clone(true);
+        const ghostAvatarType = state.ghost.avatarType
+            ? window.LoopKickerJourneyAvatarModels.normalizeAvatarType(state.ghost.avatarType)
+            : this.currentAvatarType;
+        const detachedModel = ghostAvatarType !== this.currentAvatarType
+            ? window.LoopKickerJourneyAvatarModels.buildDetachedAvatarModel.call(this, ghostAvatarType)
+            : null;
+        const ghost = (detachedModel || this.dragonGroup).clone(true);
+        if (detachedModel) disposeMaterials(detachedModel);
         const lights = [];
         const toGhostMaterial = (mat) => {
             const ghostMat = mat.clone();
