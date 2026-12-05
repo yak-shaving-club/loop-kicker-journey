@@ -76,6 +76,45 @@ test('auto-steered rides get their own leaderboard per terrain', () => {
     ]);
 });
 
+test('ghost leaderboard shows the local date and time below the workout name', () => {
+    const makeElement = () => ({
+        children: [],
+        setAttribute() {},
+        addEventListener() {},
+        append(...elements) { this.children.push(...elements); },
+        appendChild(element) { this.children.push(element); }
+    });
+    const context = vm.createContext({
+        state: { ghost: null },
+        document: { createElement: makeElement },
+        formatSwissNumber: String
+    });
+    vm.runInContext(readFileSync(join(__dirname, '../js/ghost-rides.js'), 'utf8'), context);
+    const createButton = vm.runInContext('createWorkoutGhostRideButton', context);
+    const ride = {
+        file: 'ride.json',
+        riderName: 'Rider',
+        workoutName: 'Workout',
+        recordedAt: '2026-12-05T08:42:00Z',
+        durationSec: 180,
+        ftp: 210,
+        finalScore: 100
+    };
+    const details = createButton(ride, 0).children[1].children;
+    const recorded = new Date(ride.recordedAt);
+    assert.equal(details[1].textContent, 'Workout');
+    assert.equal(details[2].textContent, `${recorded.toLocaleDateString()} ${recorded.toLocaleTimeString(undefined, {
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    })}`);
+    assert.equal(details[3].textContent, 'FTP 210W');
+    assert.equal(createButton({ ...ride, durationSec: 75 }, 0).children[1].children[3].textContent, 'FTP 210W');
+    assert.equal(createButton({ ...ride, recordedAt: 'invalid' }, 0).children[1].children[2].textContent, 'FTP 210W');
+    assert.equal(createButton({ ...ride, recordedAt: null }, 0).children[1].children[2].textContent, 'FTP 210W');
+    const unavailable = createButton({ ...ride, file: null }, 0).children[1].children;
+    assert.equal(unavailable[2].textContent, recorded.toLocaleDateString());
+    assert.equal(unavailable[3].textContent, 'FTP 210W · Ghost unavailable');
+});
+
 test('ghost score difference changes color when ahead, behind, or tied', () => {
     const state = {
         ghost: { score: [100], watts: [150], lastSec: 0 },

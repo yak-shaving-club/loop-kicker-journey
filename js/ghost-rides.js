@@ -435,10 +435,7 @@ function getLeaderboardLabel(resistanceMode, autoSteer) {
 }
 
 function describeGhostRide(ride) {
-    const parts = [ride.workoutName || 'Ghost Ride'];
-    const recorded = ride.recordedAt ? new Date(ride.recordedAt) : null;
-    if (recorded && !isNaN(recorded)) parts.push(recorded.toLocaleDateString());
-    if (ride.durationSec) parts.push(`${Math.max(1, Math.round(ride.durationSec / 60))} min`);
+    const parts = [];
     if (ride.ftp) parts.push(`FTP ${ride.ftp}W`);
     const avatarOption = ride.avatarType && document.querySelector(`#avatarSelect option[value="${CSS.escape(ride.avatarType)}"]`);
     if (avatarOption) parts.push(avatarOption.textContent);
@@ -472,18 +469,34 @@ function createWorkoutGhostRideButton(ride, idx) {
     const riderEl = document.createElement('div');
     riderEl.className = 'text-xs font-bold text-white truncate';
     riderEl.textContent = ride.riderName || 'Unknown rider';
-    const detailEl = document.createElement('div');
-    detailEl.className = 'text-[10px] text-gray-400 truncate';
-    
+    const workoutEl = document.createElement('div');
+    workoutEl.className = 'text-[10px] text-gray-400 truncate';
+    workoutEl.textContent = ride.workoutName || 'Ghost Ride';
+    textEl.append(riderEl, workoutEl);
+
+    const recorded = ride.recordedAt ? new Date(ride.recordedAt) : null;
+    if (recorded && !isNaN(recorded)) {
+        const timeEl = document.createElement('div');
+        timeEl.className = 'text-[10px] text-gray-400 truncate';
+        timeEl.textContent = recorded.toLocaleDateString();
+        if (ride.file) {
+            timeEl.textContent += ` ${recorded.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
+        }
+        textEl.appendChild(timeEl);
+    }
+
     const detailParts = [
         describeGhostRide(ride),
         ride.maxStreakSeconds ? `🔥${ride.maxStreakSeconds}s` : '',
         ride.birdsHitCount ? `🦅${ride.birdsHitCount}` : '',
         ride.file ? '' : 'Ghost unavailable'
     ].filter(Boolean).join(' · ');
-    
-    detailEl.textContent = detailParts;
-    textEl.append(riderEl, detailEl);
+    if (detailParts) {
+        const detailEl = document.createElement('div');
+        detailEl.className = 'text-[10px] text-gray-400 truncate';
+        detailEl.textContent = detailParts;
+        textEl.appendChild(detailEl);
+    }
 
     const scoreEl = document.createElement('div');
     scoreEl.className = 'shrink-0 text-right font-mono font-black text-blue-200 text-xs';
