@@ -437,7 +437,7 @@ async function handleRequest(request, response) {
 
     // Relative asset paths of the bonus game need the trailing slash
     if (request.method === 'GET' && url.pathname === '/escargozzled') {
-        response.writeHead(301, { Location: '/escargozzled/' });
+        response.writeHead(301, { 'Cache-Control': 'no-store', Location: '/escargozzled/' });
         response.end();
         return;
     }
@@ -462,7 +462,7 @@ async function handleRequest(request, response) {
         }
         const content = await readFile(filePath);
         response.writeHead(200, {
-            'Cache-Control': 'no-cache',
+            'Cache-Control': 'no-store',
             'Content-Type': contentType(filePath),
             'X-Content-Type-Options': 'nosniff'
         });

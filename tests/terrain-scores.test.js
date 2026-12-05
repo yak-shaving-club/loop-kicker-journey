@@ -39,6 +39,18 @@ test('flat and hilly rides are saved and ranked separately, including legacy mod
     if (!server.listening) await once(server, 'listening');
     const base = `http://localhost:${server.address().port}`;
 
+    await t.test('app files and the bonus-game redirect are not cached', async () => {
+        for (const route of ['/', '/js/ghost-rides.js', '/css/styles.css', '/version.txt', '/escargozzled/']) {
+            const response = await fetch(`${base}${route}`, { headers: { 'If-None-Match': '"old-version"' } });
+            assert.equal(response.status, 200, route);
+            assert.equal(response.headers.get('cache-control'), 'no-store', route);
+            assert.ok((await response.arrayBuffer()).byteLength > 0, route);
+        }
+        const redirect = await fetch(`${base}/escargozzled`, { redirect: 'manual' });
+        assert.equal(redirect.status, 301);
+        assert.equal(redirect.headers.get('cache-control'), 'no-store');
+    });
+
     const post = (mode, score, workoutKey = 'quick_blitz', workoutXml = PRESET_XML) => fetch(`${base}/api/ghostrides`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

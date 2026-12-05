@@ -26,6 +26,8 @@ Simulation mode is active automatically whenever no trainer or rower is connecte
 
 For an HTTPS deployment behind a reverse proxy, set `APP_ORIGIN` to the public origin in the server environment.
 
+When served by `server.js`, application files are sent with `Cache-Control: no-store`; reload the page to receive updates. Other servers and reverse proxies must be configured separately, and external CDN caching is outside the app's control.
+
 ### Docker
 
 `server.js` serves the whole game, Escargozzled, and both APIs, so a single container is enough:
