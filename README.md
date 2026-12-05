@@ -4,10 +4,10 @@ Loop Kicker Journey is a browser-based 3D cycling game for structured indoor cyc
 
 ![Dragon splashscreen](docs/screenshots/01-start.png)
 
-## Feature Requests
+## TODO
 
-- Multiplay
-- Ranking server
+- Fix ghost distortion at certain viewing angles, where it appears to fly beside the rings.
+- Prevent saving scores when no device is paired.
 
 ## Quick start
 
@@ -134,6 +134,7 @@ Without this flag, devices must be paired manually after every page load. Messag
 - <a id="ghost-battle"></a>**Ghost Battle:** Put ghost ride files into `data/ghostrides/` and run `node server.js` (set `GHOSTRIDES_DIR` to use a different folder). The **Latest Scores / Ghost Riders** panel on **Training Selection** (**Step 2**) shows the three highest-scoring rides per terrain across workouts of the selected category tab. The category is determined from each ride's saved workout and the current FTP, including custom workouts. Scores without a ghost file remain visible but cannot be raced; they use the matching built-in workout for filtering, or are excluded with a notice if their workout is unavailable. Each entry shows its workout, rider, score, date, FTP, and avatar when available. Racing a ghost is optional: click a ride to load it as ghost together with its workout, FTP, Mode, and wind course; click it again or click **Ride without ghost** to remove it. Then choose your avatar in **Step 3** and click **Start Flight**; the ghost always flies as the avatar it was recorded with, independent of the avatar you pick. The ghost's FTP is used only while the ghost is selected, so your saved FTP stays unchanged and is restored when you remove the ghost. Without `server.js` (for example via `file://`), the panel stays hidden.
   Ghost rides with a recording timestamp show their local start date and time below the workout name.
 - <a id="saving-score-ghost"></a>**Saving score & ghost:** With `server.js`, the summary shows at the top your score and a **Your Name** field for every ride, including rides ended early with **End Race** (their shorter ride simply scores fewer points). Click **Save** to store the ride under that name (remembered in the browser for next time): the ghost file goes into `data/ghostrides/` (named `<workout>_<mode>_<date>_<time>.loop-kicker-journey-ghost.json`), where it can appear in the **Latest Scores / Ghost Riders** panel if it ranks among the top matching rides, and the score is added to `data/loop-kicker-journey-scores.json` (set `LOOP_KICKER_SCORES_FILE` to use a different file). Only rides of built-in workouts can be saved: uploaded `.zwo` workouts stay private in your browser, so the summary shows a short notice instead of the save form, and `server.js` rejects any ride whose workout does not exactly match a built-in preset. Scores are ranked separately per selected workout and terrain (**Flat** or **Hilly**); legacy ERG rides remain separate, but avatars share the same rankings. Already before saving, the summary shows in large type the rank your score gets in that category (medal for the top 3), e.g. *🥈 Rank #2 of 5*, next to the current top 3 with names and scores. After **Save**, the name field disappears and the top 3 is refreshed, with your entry highlighted if you made it.
+
 
 ## Screenshots
 
