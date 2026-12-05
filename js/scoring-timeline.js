@@ -395,6 +395,24 @@ function spawnRelaxSplash() {
     setTimeout(() => el.remove(), 2200);
 }
 
+function spawnGhostLeadSplash(isAhead) {
+    const container = document.getElementById('floatingScoreContainer');
+    if (!container) return;
+    const previous = document.getElementById('ghostLeadSplash');
+    if (previous) previous.remove();
+    const el = document.createElement('div');
+    el.id = 'ghostLeadSplash';
+    const color = isAhead
+        ? 'text-green-400 drop-shadow-[0_0_24px_rgba(34,197,94,0.95)]'
+        : 'text-red-400 drop-shadow-[0_0_24px_rgba(248,113,113,0.95)]';
+    el.className = `streak-splash absolute font-black font-mono text-center select-none text-4xl sm:text-6xl tracking-wider ${color}`;
+    el.style.left = '50%';
+    el.style.top = '30%';
+    el.textContent = isAhead ? 'You are ahead' : 'You are behind';
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+}
+
 function spawnBirdStrikePopup(penaltyPts) {
     const container = document.getElementById('floatingScoreContainer');
     const el = document.createElement('div');

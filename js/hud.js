@@ -783,6 +783,7 @@ function pauseFlight() {
 
 function resetWorkoutSession() {
     cancelStartCountdown();
+    ghostLastLeader = 0;
     state.isRunning = false;
     state.isAutoPaused = false;
     state.hasStartedSession = false;

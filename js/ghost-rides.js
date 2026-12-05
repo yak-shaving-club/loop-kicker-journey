@@ -1,6 +1,7 @@
 // =========================================================================
 // GHOST RIDES: save a finished ride and race against it later
 // =========================================================================
+let ghostLastLeader = 0;
 const GHOST_FILE_FORMAT = 'loop-kicker-journey-ghost';
 const GHOST_FILE_VERSION = 2;
 // Version 1 samples also stored cumulative distance: [workoutSecond, watts, distanceMeters, score]
@@ -220,13 +221,20 @@ function updateGhostHud() {
     const baseClass = 'px-2 py-0.5 rounded-lg border text-xs sm:text-sm font-black tabular-nums whitespace-nowrap';
     if (scoreDelta > 0) {
         scoreEl.textContent = `▲ ${formatSwissNumber(scoreDelta)} pts ahead`;
-        scoreEl.className = `${baseClass} bg-blue-500/15 border-blue-400/50 text-blue-300`;
+        scoreEl.className = `${baseClass} bg-emerald-500/15 border-emerald-400/50 text-emerald-300`;
     } else if (scoreDelta < 0) {
         scoreEl.textContent = `▼ ${formatSwissNumber(-scoreDelta)} pts behind`;
-        scoreEl.className = `${baseClass} bg-blue-500/15 border-blue-400/50 text-blue-300`;
+        scoreEl.className = `${baseClass} bg-red-500/15 border-red-400/50 text-red-300`;
     } else {
         scoreEl.textContent = 'Tied';
         scoreEl.className = `${baseClass} bg-gray-500/15 border-gray-400/40 text-gray-200`;
+    }
+    if (state.currentScreen === 'game' && state.isRunning && state.hasStartedSession && !state.isCountdownActive) {
+        const leader = Math.sign(scoreDelta);
+        if (leader && leader !== ghostLastLeader) {
+            spawnGhostLeadSplash(leader > 0);
+            ghostLastLeader = leader;
+        }
     }
     const ghostWatts = (!state.hasStartedSession || state.isCountdownActive)
         ? 0
@@ -245,6 +253,7 @@ function getGhostRaceResultText() {
 
 function setGhostRide(ghost) {
     state.ghost = ghost;
+    ghostLastLeader = 0;
     if (dragon3D) dragon3D.rebuildGhostModel();
     updateGhostUI();
     updateLiveHud();

@@ -76,6 +76,136 @@ test('auto-steered rides get their own leaderboard per terrain', () => {
     ]);
 });
 
+test('ghost score difference changes color when ahead, behind, or tied', () => {
+    const state = {
+        ghost: { score: [100], watts: [150], lastSec: 0 },
+        elapsedSec: 1,
+        totalScore: 125,
+        hasStartedSession: true
+    };
+    const elements = { ghostScoreDeltaDisplay: {}, ghostWattsDisplay: {} };
+    const context = vm.createContext({
+        state,
+        document: { getElementById: (id) => elements[id] },
+        formatSwissNumber: String
+    });
+    vm.runInContext(readFileSync(join(__dirname, '../js/ghost-rides.js'), 'utf8'), context);
+    const update = vm.runInContext('updateGhostHud', context);
+    const score = elements.ghostScoreDeltaDisplay;
+
+    update();
+    assert.equal(score.textContent, '▲ 25 pts ahead');
+    assert.match(score.className, /\btext-emerald-300\b/);
+
+    state.totalScore = 75;
+    update();
+    assert.equal(score.textContent, '▼ 25 pts behind');
+    assert.match(score.className, /\btext-red-300\b/);
+    assert.doesNotMatch(score.className, /\btext-emerald-300\b/);
+
+    state.totalScore = 100;
+    update();
+    assert.equal(score.textContent, 'Tied');
+    assert.match(score.className, /\btext-gray-200\b/);
+    assert.doesNotMatch(score.className, /\btext-red-300\b/);
+});
+
+test('ghost lead splashes occur once per change of leader during a race', () => {
+    const state = {
+        ghost: { score: [100], watts: [150], lastSec: 0 },
+        elapsedSec: 1,
+        totalScore: 100,
+        hasStartedSession: true,
+        currentScreen: 'game',
+        isRunning: true,
+        isCountdownActive: false
+    };
+    const elements = { ghostScoreDeltaDisplay: {}, ghostWattsDisplay: {} };
+    const splashes = [];
+    const context = vm.createContext({
+        state,
+        document: { getElementById: (id) => elements[id] },
+        formatSwissNumber: String,
+        spawnGhostLeadSplash: (ahead) => splashes.push(ahead),
+        dragon3D: null,
+        updateGhostUI: () => {},
+        updateLiveHud: () => {}
+    });
+    vm.runInContext(readFileSync(join(__dirname, '../js/ghost-rides.js'), 'utf8'), context);
+    vm.runInContext('updateGhostUI = () => {}; updateLiveHud = () => {}', context);
+    const update = vm.runInContext('updateGhostHud', context);
+    const setGhost = vm.runInContext('setGhostRide', context);
+
+    update();
+    assert.deepEqual(splashes, []);
+    state.totalScore = 125;
+    update();
+    update();
+    state.totalScore = 100;
+    update();
+    state.totalScore = 125;
+    update();
+    assert.deepEqual(splashes, [true]);
+
+    state.totalScore = 75;
+    update();
+    state.totalScore = 125;
+    update();
+    assert.deepEqual(splashes, [true, false, true]);
+
+    state.isRunning = false;
+    state.totalScore = 75;
+    update();
+    assert.deepEqual(splashes, [true, false, true]);
+    state.isRunning = true;
+    update();
+    assert.deepEqual(splashes, [true, false, true, false]);
+
+    setGhost(null);
+    setGhost({ score: [100], watts: [150], lastSec: 0 });
+    state.totalScore = 125;
+    update();
+    assert.deepEqual(splashes, [true, false, true, false, true]);
+});
+
+test('ghost lead splash displays the appropriate message and replaces the previous splash', () => {
+    let active = null;
+    const timers = [];
+    const container = { appendChild: (element) => { active = element; } };
+    const Sensor = class {};
+    const context = vm.createContext({
+        document: {
+            getElementById: (id) => id === 'floatingScoreContainer' ? container : active,
+            createElement: () => ({
+                style: {},
+                remove() { if (active === this) active = null; }
+            })
+        },
+        BleHeartRateMonitor: Sensor,
+        BleEliteAriaFan: Sensor,
+        BleCadenceSensor: Sensor,
+        BleEliteSteeringSensor: Sensor,
+        PhoneWebRtcSteeringSensor: Sensor,
+        WahooKickrBluetooth: Sensor,
+        BleConcept2Rower: Sensor,
+        setTimeout: (callback, delay) => timers.push({ callback, delay })
+    });
+    vm.runInContext(readFileSync(join(__dirname, '../js/scoring-timeline.js'), 'utf8'), context);
+    const spawn = vm.runInContext('spawnGhostLeadSplash', context);
+
+    spawn(true);
+    assert.equal(active.textContent, 'You are ahead');
+    assert.match(active.className, /streak-splash.*text-green-400/);
+    spawn(false);
+    assert.equal(active.textContent, 'You are behind');
+    assert.match(active.className, /streak-splash.*text-red-400/);
+    assert.deepEqual(timers.map((timer) => timer.delay), [2200, 2200]);
+    timers[0].callback();
+    assert.equal(active.textContent, 'You are behind');
+    timers[1].callback();
+    assert.equal(active, null);
+});
+
 test('ghost flight tracks are validated and replayed smoothly between recorded poses', () => {
     const state = {};
     const context = vm.createContext({ state, console, GHOST_TRACK_HZ: 4, normalizeResistanceMode: (mode) => mode });
